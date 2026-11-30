@@ -25,6 +25,7 @@
             <span id="date-display">正在加载日期...</span>
             <span class="dot-sep">·</span>
             <span class="mini-clock" id="clock-time">00:00</span>
+            <span class="alarm-pill" id="alarm-indicator">⏰ 06:40</span>
             <span class="cloud-pill hidden" id="cloud-indicator">☁️ 已同步</span>
           </div>
         </div>
@@ -85,6 +86,17 @@
   <div class="celebration-toast hidden" id="celebration-toast" aria-live="polite">
     <span class="toast-star">★</span>
     <span id="celebration-text">真棒！获得 2 颗小星星</span>
+  </div>
+
+  <!-- 起床闹钟弹窗 -->
+  <div class="modal-backdrop hidden" id="alarm-modal" role="dialog" aria-modal="true">
+    <div class="modal-card modal-alarm">
+      <div class="alarm-bell-icon" aria-hidden="true">⏰</div>
+      <div class="alarm-clock-big" id="alarm-modal-time">06:40</div>
+      <h2 class="modal-title" id="alarm-modal-label">早上好！该起床晨读啦</h2>
+      <p class="modal-desc">新的一天开始啦，元气满满完成今日任务吧</p>
+      <button class="btn-primary btn-lg alarm-stop-btn" id="stop-alarm-btn" type="button">☀️ 我起床啦（关闭闹钟）</button>
+    </div>
   </div>
 
   <!-- 全部任务完成徽章弹窗 -->
@@ -237,6 +249,26 @@
         </div>
 
         <div class="settings-toggles">
+          <label class="toggle-row">
+            <div>
+              <div class="toggle-title">开启每日起床闹钟</div>
+              <div class="toggle-desc">到点播放轻柔晨起旋律并弹出起床提醒（需保持页面亮屏；熄屏时建议配合系统时钟）</div>
+            </div>
+            <input type="checkbox" id="setting-alarm-enabled" />
+          </label>
+
+          <div class="alarm-setting-row">
+            <label class="form-field form-field-sm">
+              <span>闹钟时间</span>
+              <input type="time" id="setting-alarm-time" value="06:40" />
+            </label>
+            <label class="form-field form-field-grow">
+              <span>闹钟提示语</span>
+              <input type="text" id="setting-alarm-label" maxlength="30" placeholder="例如：早上好！该起床晨读啦" />
+            </label>
+            <button class="btn-secondary alarm-test-btn" id="test-alarm-btn" type="button">🔊 试听</button>
+          </div>
+
           <label class="toggle-row">
             <div>
               <div class="toggle-title">防误触锁定（完成后需家长取消）</div>

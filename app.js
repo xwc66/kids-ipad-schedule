@@ -51,7 +51,10 @@
       pin: '1234',
       theme: 'paper',
       soundEnabled: true,
-      lockDone: false
+      lockDone: false,
+      alarmEnabled: true,
+      alarmTime: '06:40',
+      alarmLabel: '早上好！该起床晨读啦'
     },
     tasks: DEFAULT_TASKS,
     history: {},
@@ -67,6 +70,9 @@
   let pushTimer = null;
   let isSyncing = false;
   let audioCtx = null;
+  let alarmLoopTimer = null;
+  let alarmAutoStopTimer = null;
+  let lastAlarmDateKey = '';
   let currentDateKey = getTodayKey();
   let celebratedToday = false;
 
@@ -74,6 +80,7 @@
     boardTitle: document.getElementById('board-title'),
     dateDisplay: document.getElementById('date-display'),
     clockTime: document.getElementById('clock-time'),
+    alarmIndicator: document.getElementById('alarm-indicator'),
     cloudIndicator: document.getElementById('cloud-indicator'),
     themeBtn: document.getElementById('theme-btn'),
     themeIcon: document.getElementById('theme-icon'),
@@ -93,6 +100,11 @@
 
     celebrationToast: document.getElementById('celebration-toast'),
     celebrationText: document.getElementById('celebration-text'),
+
+    alarmModal: document.getElementById('alarm-modal'),
+    alarmModalTime: document.getElementById('alarm-modal-time'),
+    alarmModalLabel: document.getElementById('alarm-modal-label'),
+    stopAlarmBtn: document.getElementById('stop-alarm-btn'),
 
     allDoneModal: document.getElementById('all-done-modal'),
     allDoneStarsText: document.getElementById('all-done-stars-text'),
@@ -127,6 +139,10 @@
 
     settingChildName: document.getElementById('setting-child-name'),
     settingRewardText: document.getElementById('setting-reward-text'),
+    settingAlarmEnabled: document.getElementById('setting-alarm-enabled'),
+    settingAlarmTime: document.getElementById('setting-alarm-time'),
+    settingAlarmLabel: document.getElementById('setting-alarm-label'),
+    testAlarmBtn: document.getElementById('test-alarm-btn'),
     settingLockDone: document.getElementById('setting-lock-done'),
     settingNewPin: document.getElementById('setting-new-pin'),
     savePinBtn: document.getElementById('save-pin-btn'),
@@ -282,7 +298,10 @@
       settings: {
         childName: state.settings.childName,
         rewardText: state.settings.rewardText,
-        lockDone: state.settings.lockDone
+        lockDone: state.settings.lockDone,
+        alarmEnabled: state.settings.alarmEnabled,
+        alarmTime: state.settings.alarmTime,
+        alarmLabel: state.settings.alarmLabel
       },
       tasks: state.tasks,
       history: state.history
@@ -315,6 +334,9 @@
           state.settings.childName = remote.settings.childName || state.settings.childName;
           state.settings.rewardText = remote.settings.rewardText || state.settings.rewardText;
           if (typeof remote.settings.lockDone === 'boolean') state.settings.lockDone = remote.settings.lockDone;
+          if (typeof remote.settings.alarmEnabled === 'boolean') state.settings.alarmEnabled = remote.settings.alarmEnabled;
+          if (remote.settings.alarmTime) state.settings.alarmTime = remote.settings.alarmTime;
+          if (remote.settings.alarmLabel) state.settings.alarmLabel = remote.settings.alarmLabel;
         }
         state.configUpdatedAt = Number(remote.configUpdatedAt);
         changed = true;
@@ -432,6 +454,61 @@
     } catch {}
   }
 
+  function playMorningMelody() {
+    try {
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextClass) return;
+      if (!audioCtx) audioCtx = new AudioContextClass();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+
+      const now = audioCtx.currentTime;
+      // 轻快柔和的晨起五声音阶旋律（C5-D5-E5-G5-E5-G5-C6）
+      const melody = [
+        [523.25, 0.0],
+        [587.33, 0.22],
+        [659.25, 0.44],
+        [783.99, 0.68],
+        [659.25, 0.96],
+        [783.99, 1.18],
+        [1046.5, 1.44]
+      ];
+      melody.forEach(([freq, offset]) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, now + offset);
+        gain.gain.setValueAtTime(0.001, now + offset);
+        gain.gain.exponentialRampToValueAtTime(0.22, now + offset + 0.04);
+        gain.gain.exponentialRampToValueAtTime(0.0008, now + offset + 0.6);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now + offset);
+        osc.stop(now + offset + 0.65);
+      });
+    } catch {}
+  }
+
+  function startAlarm(isTest = false) {
+    stopAlarm();
+    const timeStr = state.settings.alarmTime || '06:40';
+    const labelStr = state.settings.alarmLabel || '早上好！该起床晨读啦';
+    el.alarmModalTime.textContent = isTest ? `${timeStr} (试听)` : timeStr;
+    el.alarmModalLabel.textContent = labelStr;
+    el.alarmModal.classList.remove('hidden');
+
+    playMorningMelody();
+    alarmLoopTimer = setInterval(playMorningMelody, 3200);
+    alarmAutoStopTimer = setTimeout(stopAlarm, 60000);
+  }
+
+  function stopAlarm() {
+    clearInterval(alarmLoopTimer);
+    clearTimeout(alarmAutoStopTimer);
+    alarmLoopTimer = null;
+    alarmAutoStopTimer = null;
+    el.alarmModal.classList.add('hidden');
+  }
+
   async function requestWakeLock() {
     if (!('wakeLock' in navigator)) return;
     try {
@@ -463,9 +540,21 @@
     }
     const hh = String(now.getHours()).padStart(2, '0');
     const mm = String(now.getMinutes()).padStart(2, '0');
-    el.clockTime.textContent = `${hh}:${mm}`;
+    const curHHMM = `${hh}:${mm}`;
+    el.clockTime.textContent = curHHMM;
     const weekdays = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
     el.dateDisplay.textContent = `${now.getMonth() + 1}月${now.getDate()}日 · ${weekdays[now.getDay()]}`;
+
+    // 每日起床闹钟触发检查
+    if (
+      state.settings.alarmEnabled &&
+      state.settings.alarmTime &&
+      curHHMM === state.settings.alarmTime &&
+      lastAlarmDateKey !== todayKey
+    ) {
+      lastAlarmDateKey = todayKey;
+      startAlarm(false);
+    }
   }
 
   function renderTopBar() {
@@ -473,6 +562,12 @@
     el.boardTitle.textContent = `${name}的今日任务`;
     el.soundIcon.textContent = state.settings.soundEnabled ? '🔔' : '🔕';
     el.soundLabel.textContent = state.settings.soundEnabled ? '音效开' : '已静音';
+    if (state.settings.alarmEnabled && state.settings.alarmTime) {
+      el.alarmIndicator.textContent = `⏰ ${state.settings.alarmTime}`;
+      el.alarmIndicator.classList.remove('hidden');
+    } else {
+      el.alarmIndicator.classList.add('hidden');
+    }
   }
 
   function renderSummary() {
@@ -733,6 +828,9 @@
   function loadSettingsToForm() {
     el.settingChildName.value = state.settings.childName || '';
     el.settingRewardText.value = state.settings.rewardText || '';
+    el.settingAlarmEnabled.checked = state.settings.alarmEnabled !== false;
+    el.settingAlarmTime.value = state.settings.alarmTime || '06:40';
+    el.settingAlarmLabel.value = state.settings.alarmLabel || '早上好！该起床晨读啦';
     el.settingLockDone.checked = Boolean(state.settings.lockDone);
     el.settingNewPin.value = '';
     el.settingsFeedback.textContent = '';
@@ -812,6 +910,12 @@
   });
 
   el.closeAllDoneBtn.addEventListener('click', () => el.allDoneModal.classList.add('hidden'));
+  el.stopAlarmBtn.addEventListener('click', stopAlarm);
+  el.testAlarmBtn.addEventListener('click', () => {
+    state.settings.alarmTime = el.settingAlarmTime.value || '06:40';
+    state.settings.alarmLabel = el.settingAlarmLabel.value.trim() || '早上好！该起床晨读啦';
+    startAlarm(true);
+  });
   el.closePinBtn.addEventListener('click', closePinModal);
 
   el.pinPad.addEventListener('click', e => {
@@ -932,7 +1036,11 @@
   el.saveSettingsBtn.addEventListener('click', () => {
     state.settings.childName = el.settingChildName.value.trim() || '宝贝';
     state.settings.rewardText = el.settingRewardText.value.trim() || '可以找爸爸妈妈兑换 20 分钟自由时间';
+    state.settings.alarmEnabled = el.settingAlarmEnabled.checked;
+    state.settings.alarmTime = el.settingAlarmTime.value || '06:40';
+    state.settings.alarmLabel = el.settingAlarmLabel.value.trim() || '早上好！该起床晨读啦';
     state.settings.lockDone = el.settingLockDone.checked;
+    lastAlarmDateKey = '';
     markConfigChanged();
     renderAll();
     el.settingsFeedback.textContent = '✓ 设置已保存';
@@ -1003,6 +1111,19 @@
       });
     }
   }
+
+  // 首次轻触页面时解锁 iPad Safari 音频上下文，确保闹钟能正常发声
+  document.addEventListener(
+    'touchstart',
+    () => {
+      try {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextClass && !audioCtx) audioCtx = new AudioContextClass();
+        if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+      } catch {}
+    },
+    { once: true, passive: true }
+  );
 
   init();
 })();
