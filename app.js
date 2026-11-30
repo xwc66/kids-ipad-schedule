@@ -1,23 +1,24 @@
 /* =========================================================
-   今日日程板 · 核心逻辑
-   离线持久化 / 每日自动刷新 / 温和风铃与语音提醒 / 家长密码锁
+   今日任务板 · 极简护眼分类任务核心逻辑
+   离线持久化 / 每日自动刷新 / 家长密码锁 / GitHub Gist 双向同步
    ========================================================= */
 
 (() => {
   'use strict';
 
-  const STORAGE_KEY = 'kids_ipad_schedule_v1';
+  const STORAGE_KEY = 'kids_ipad_schedule_v2';
   const SYNC_STORAGE_KEY = 'kids_ipad_sync_v1';
   const GIST_FILENAME = 'schedule.json';
 
   const DEFAULT_TASKS = [
-    { id: 't1', start: '07:30', end: '08:00', icon: '🌅', title: '起床、叠被子与洗漱', note: '自己刷牙洗脸，开启元气一天', stars: 2 },
-    { id: 't2', start: '08:00', end: '08:30', icon: '🥣', title: '专心吃营养早餐', note: '不挑食，好好吃饭身体棒', stars: 1 },
-    { id: 't3', start: '16:30', end: '17:20', icon: '✏️', title: '专注完成今日作业', note: '坐姿端正，眼睛离书本一尺', stars: 3 },
-    { id: 't4', start: '17:30', end: '18:10', icon: '🏃', title: '户外运动 / 远眺护眼', note: '跳绳、散步或骑车，让眼睛休息', stars: 2 },
-    { id: 't5', start: '19:00', end: '19:30', icon: '📖', title: '课外自主阅读 30 分钟', note: '安静看一本喜欢的绘本或故事书', stars: 2 },
-    { id: 't6', start: '20:00', end: '20:30', icon: '🧹', title: '整理书包与书桌', note: '准备好明天的课本和文具', stars: 2 },
-    { id: 't7', start: '20:30', end: '21:00', icon: '🌙', title: '洗漱上床，准备晚安', note: '早睡早起，明天继续加油', stars: 2 }
+    { id: 't1', category: '学习任务', icon: '✏️', title: '认真完成今日作业', note: '坐姿端正，字迹工整', stars: 3 },
+    { id: 't2', category: '学习任务', icon: '📖', title: '课外自主阅读 30 分钟', note: '安静看喜欢的绘本或故事书', stars: 2 },
+    { id: 't3', category: '学习任务', icon: '🔤', title: '英语听读 / 练字打卡', note: '每天进步一点点', stars: 2 },
+    { id: 't4', category: '运动护眼', icon: '🏃', title: '户外运动 30 分钟', note: '跳绳、散步或骑车都可以', stars: 2 },
+    { id: 't5', category: '运动护眼', icon: '👀', title: '远眺护眼 / 眼保健操', note: '用眼之后让眼睛充分休息', stars: 1 },
+    { id: 't6', category: '生活好习惯', icon: '🌅', title: '起床叠被子与洗漱', note: '自己的事情自己做', stars: 2 },
+    { id: 't7', category: '生活好习惯', icon: '🧹', title: '整理书包与书桌', note: '准备好明天的课本和文具', stars: 2 },
+    { id: 't8', category: '生活好习惯', icon: '🌙', title: '按时洗漱早睡', note: '早睡早起，明天元气满满', stars: 2 }
   ];
 
   const THEMES = [
@@ -28,10 +29,10 @@
 
   const ENCOURAGEMENTS = [
     '太棒啦！又完成一项任务',
-    '做得真好，继续保持节奏',
+    '做得真好，继续加油',
     '自律小达人，为你点赞',
-    '稳稳推进，离徽章更近一步',
-    '真专注，收获闪亮小星星'
+    '真棒，离今日全勤更近一步',
+    '稳稳完成，收获闪亮小星星'
   ];
 
   const DEFAULT_STATE = {
@@ -41,11 +42,9 @@
       pin: '1234',
       theme: 'paper',
       soundEnabled: true,
-      voiceEnabled: false,
       lockDone: false
     },
     tasks: DEFAULT_TASKS,
-    // history: { 'YYYY-MM-DD': { doneIds: ['t1', ...], totalTasks: 7, earnedStars: 2 } }
     history: {},
     configUpdatedAt: 0,
     historyUpdatedAt: 0
@@ -53,22 +52,20 @@
 
   let state = loadState();
   let syncConfig = loadSyncConfig();
-  let currentFilter = 'all';
   let pinBuffer = '';
   let pinCallback = null;
-  let lastRemindedKey = '';
   let toastTimer = null;
   let pushTimer = null;
   let isSyncing = false;
   let audioCtx = null;
-  let wakeLock = null;
   let currentDateKey = getTodayKey();
   let celebratedToday = false;
 
-  // DOM 缓存
   const el = {
     boardTitle: document.getElementById('board-title'),
     dateDisplay: document.getElementById('date-display'),
+    clockTime: document.getElementById('clock-time'),
+    cloudIndicator: document.getElementById('cloud-indicator'),
     themeBtn: document.getElementById('theme-btn'),
     themeIcon: document.getElementById('theme-icon'),
     themeLabel: document.getElementById('theme-label'),
@@ -79,37 +76,11 @@
     kioskGuideBtn: document.getElementById('kiosk-guide-btn'),
     parentBtn: document.getElementById('parent-btn'),
 
-    reminderBanner: document.getElementById('reminder-banner'),
-    reminderEmoji: document.getElementById('reminder-emoji'),
-    reminderTitle: document.getElementById('reminder-title'),
-    reminderSub: document.getElementById('reminder-sub'),
-    dismissReminderBtn: document.getElementById('dismiss-reminder-btn'),
-
-    periodBadge: document.getElementById('period-badge'),
-    cloudIndicator: document.getElementById('cloud-indicator'),
-    wakeIndicator: document.getElementById('wake-indicator'),
-    clockTime: document.getElementById('clock-time'),
-    clockSeconds: document.getElementById('clock-seconds'),
-    nextHint: document.getElementById('next-hint'),
-
-    focusTag: document.getElementById('focus-tag'),
-    focusTimeRange: document.getElementById('focus-time-range'),
-    focusIcon: document.getElementById('focus-icon'),
-    focusTitle: document.getElementById('focus-title'),
-    focusNote: document.getElementById('focus-note'),
-    focusProgressWrap: document.getElementById('focus-progress-wrap'),
-    focusProgressFill: document.getElementById('focus-progress-fill'),
-    focusProgressText: document.getElementById('focus-progress-text'),
-    focusCompleteBtn: document.getElementById('focus-complete-btn'),
-    focusCompleteLabel: document.getElementById('focus-complete-label'),
-
     progressSummary: document.getElementById('progress-summary'),
-    todayStars: document.getElementById('today-stars'),
     overallBarFill: document.getElementById('overall-bar-fill'),
     badgesRow: document.getElementById('badges-row'),
-
-    timelineList: document.getElementById('timeline-list'),
-    filterPills: document.querySelectorAll('.filter-pill'),
+    todayStars: document.getElementById('today-stars'),
+    categoryBoard: document.getElementById('category-board'),
 
     celebrationToast: document.getElementById('celebration-toast'),
     celebrationText: document.getElementById('celebration-text'),
@@ -133,8 +104,8 @@
     adminPanels: document.querySelectorAll('.admin-panel'),
     taskForm: document.getElementById('task-form'),
     editTaskId: document.getElementById('edit-task-id'),
-    taskStart: document.getElementById('task-start'),
-    taskEnd: document.getElementById('task-end'),
+    taskCategory: document.getElementById('task-category'),
+    categorySuggestions: document.getElementById('category-suggestions'),
     taskIcon: document.getElementById('task-icon'),
     taskStars: document.getElementById('task-stars'),
     taskTitle: document.getElementById('task-title'),
@@ -148,7 +119,6 @@
     settingChildName: document.getElementById('setting-child-name'),
     settingRewardText: document.getElementById('setting-reward-text'),
     settingLockDone: document.getElementById('setting-lock-done'),
-    settingVoice: document.getElementById('setting-voice'),
     settingNewPin: document.getElementById('setting-new-pin'),
     savePinBtn: document.getElementById('save-pin-btn'),
     saveSettingsBtn: document.getElementById('save-settings-btn'),
@@ -173,7 +143,18 @@
     okKioskBtn: document.getElementById('ok-kiosk-btn')
   };
 
-  // ---------- 数据存储与工具函数 ----------
+  // ---------- 本地存储与工具 ----------
+
+  function normalizeTasks(tasks) {
+    return tasks.map((t, i) => ({
+      id: t.id || `t_${i}`,
+      category: (t.category || '每日任务').trim(),
+      icon: t.icon || '⭐',
+      title: t.title || '未命名任务',
+      note: t.note || '',
+      stars: Number(t.stars) || 2
+    }));
+  }
 
   function loadState() {
     try {
@@ -182,7 +163,7 @@
       const parsed = JSON.parse(raw);
       return {
         settings: { ...DEFAULT_STATE.settings, ...(parsed.settings || {}) },
-        tasks: Array.isArray(parsed.tasks) && parsed.tasks.length ? parsed.tasks : structuredClone(DEFAULT_TASKS),
+        tasks: Array.isArray(parsed.tasks) && parsed.tasks.length ? normalizeTasks(parsed.tasks) : structuredClone(DEFAULT_TASKS),
         history: parsed.history || {},
         configUpdatedAt: Number(parsed.configUpdatedAt || 0),
         historyUpdatedAt: Number(parsed.historyUpdatedAt || 0)
@@ -215,12 +196,44 @@
     localStorage.setItem(SYNC_STORAGE_KEY, JSON.stringify(syncConfig));
   }
 
+  function getTodayKey(date = new Date()) {
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, '0');
+    const d = String(date.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+
+  function ensureTodayRecord() {
+    const key = getTodayKey();
+    if (!state.history[key]) {
+      state.history[key] = {
+        doneIds: [],
+        totalTasks: state.tasks.length,
+        earnedStars: 0
+      };
+      saveState();
+    } else {
+      state.history[key].totalTasks = state.tasks.length;
+    }
+    return state.history[key];
+  }
+
   function formatSyncClock(date = new Date()) {
     const hh = String(date.getHours()).padStart(2, '0');
     const mm = String(date.getMinutes()).padStart(2, '0');
     const ss = String(date.getSeconds()).padStart(2, '0');
     return `${hh}:${mm}:${ss}`;
   }
+
+  function escapeHtml(str) {
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  // ---------- GitHub Gist 云端双向同步 ----------
 
   function updateSyncStatusUI(statusText = '', isError = false) {
     const configured = Boolean(syncConfig.gistId);
@@ -260,8 +273,7 @@
       settings: {
         childName: state.settings.childName,
         rewardText: state.settings.rewardText,
-        lockDone: state.settings.lockDone,
-        voiceEnabled: state.settings.voiceEnabled
+        lockDone: state.settings.lockDone
       },
       tasks: state.tasks,
       history: state.history
@@ -273,9 +285,7 @@
     isSyncing = true;
     try {
       const headers = { Accept: 'application/vnd.github+json' };
-      if (syncConfig.token) {
-        headers.Authorization = `Bearer ${syncConfig.token}`;
-      }
+      if (syncConfig.token) headers.Authorization = `Bearer ${syncConfig.token}`;
       const res = await fetch(`https://api.github.com/gists/${encodeURIComponent(syncConfig.gistId)}`, {
         method: 'GET',
         headers,
@@ -290,13 +300,12 @@
       let changed = false;
       if (Number(remote.configUpdatedAt || 0) > Number(state.configUpdatedAt || 0)) {
         if (Array.isArray(remote.tasks) && remote.tasks.length) {
-          state.tasks = remote.tasks;
+          state.tasks = normalizeTasks(remote.tasks);
         }
         if (remote.settings) {
           state.settings.childName = remote.settings.childName || state.settings.childName;
           state.settings.rewardText = remote.settings.rewardText || state.settings.rewardText;
           if (typeof remote.settings.lockDone === 'boolean') state.settings.lockDone = remote.settings.lockDone;
-          if (typeof remote.settings.voiceEnabled === 'boolean') state.settings.voiceEnabled = remote.settings.voiceEnabled;
         }
         state.configUpdatedAt = Number(remote.configUpdatedAt);
         changed = true;
@@ -321,7 +330,7 @@
           renderStats();
         }
       }
-      updateSyncStatusUI(silent ? '' : '✓ 已从云端拉取最新日程');
+      updateSyncStatusUI(silent ? '' : '✓ 已从云端拉取最新任务');
       return true;
     } catch (err) {
       updateSyncStatusUI(silent ? '' : `拉取失败：${err.message}`, true);
@@ -371,9 +380,7 @@
   function schedulePush() {
     if (!syncConfig.gistId || !syncConfig.token) return;
     clearTimeout(pushTimer);
-    pushTimer = setTimeout(() => {
-      pushToCloud(true);
-    }, 700);
+    pushTimer = setTimeout(() => pushToCloud(true), 700);
   }
 
   function markConfigChanged() {
@@ -388,42 +395,7 @@
     schedulePush();
   }
 
-  function getTodayKey(date = new Date()) {
-    const y = date.getFullYear();
-    const m = String(date.getMonth() + 1).padStart(2, '0');
-    const d = String(date.getDate()).padStart(2, '0');
-    return `${y}-${m}-${d}`;
-  }
-
-  function ensureTodayRecord() {
-    const key = getTodayKey();
-    if (!state.history[key]) {
-      state.history[key] = {
-        doneIds: [],
-        totalTasks: state.tasks.length,
-        earnedStars: 0
-      };
-      saveState();
-    } else {
-      state.history[key].totalTasks = state.tasks.length;
-    }
-    return state.history[key];
-  }
-
-  function timeToMinutes(hhmm) {
-    const [h, m] = hhmm.split(':').map(Number);
-    return h * 60 + m;
-  }
-
-  function getSortedTasks() {
-    return [...state.tasks].sort((a, b) => timeToMinutes(a.start) - timeToMinutes(b.start));
-  }
-
-  function getCurrentMinutes(now = new Date()) {
-    return now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60;
-  }
-
-  // ---------- 温和风铃音效 & 语音播报 ----------
+  // ---------- 轻柔风铃音效 & 屏幕常亮 ----------
 
   function playChime(type = 'check') {
     if (!state.settings.soundEnabled) return;
@@ -434,73 +406,31 @@
       if (audioCtx.state === 'suspended') audioCtx.resume();
 
       const now = audioCtx.currentTime;
-      const notes =
-        type === 'celebrate'
-          ? [523.25, 659.25, 783.99, 1046.5] // C5 E5 G5 C6
-          : type === 'remind'
-          ? [587.33, 880.0] // D5 A5 柔和风铃
-          : [523.25, 659.25]; // C5 E5 轻柔打卡音
-
+      const notes = type === 'celebrate' ? [523.25, 659.25, 783.99, 1046.5] : [523.25, 659.25];
       notes.forEach((freq, idx) => {
         const osc = audioCtx.createOscillator();
         const gain = audioCtx.createGain();
         osc.type = 'sine';
-        osc.frequency.setValueAtTime(freq, now + idx * 0.12);
-
-        gain.gain.setValueAtTime(0.001, now + idx * 0.12);
-        gain.gain.exponentialRampToValueAtTime(0.14, now + idx * 0.12 + 0.03);
-        gain.gain.exponentialRampToValueAtTime(0.0008, now + idx * 0.12 + 0.55);
-
+        osc.frequency.setValueAtTime(freq, now + idx * 0.11);
+        gain.gain.setValueAtTime(0.001, now + idx * 0.11);
+        gain.gain.exponentialRampToValueAtTime(0.14, now + idx * 0.11 + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.0008, now + idx * 0.11 + 0.5);
         osc.connect(gain);
         gain.connect(audioCtx.destination);
-        osc.start(now + idx * 0.12);
-        osc.stop(now + idx * 0.12 + 0.6);
+        osc.start(now + idx * 0.11);
+        osc.stop(now + idx * 0.11 + 0.55);
       });
-    } catch {
-      // 忽略静音或浏览器自动播放策略限制
-    }
+    } catch {}
   }
-
-  function speakText(text) {
-    if (!state.settings.soundEnabled || !state.settings.voiceEnabled) return;
-    if (!('speechSynthesis' in window)) return;
-    try {
-      window.speechSynthesis.cancel();
-      const utter = new SpeechSynthesisUtterance(text);
-      utter.lang = 'zh-CN';
-      utter.rate = 0.92;
-      utter.pitch = 1.05;
-      window.speechSynthesis.speak(utter);
-    } catch {
-      // 忽略语音播报异常
-    }
-  }
-
-  // ---------- 护眼常亮（Screen Wake Lock） ----------
 
   async function requestWakeLock() {
-    if (!('wakeLock' in navigator)) {
-      el.wakeIndicator.textContent = '● 护眼模式';
-      return;
-    }
+    if (!('wakeLock' in navigator)) return;
     try {
-      wakeLock = await navigator.wakeLock.request('screen');
-      el.wakeIndicator.textContent = '● 护眼常亮';
-      wakeLock.addEventListener('release', () => {
-        el.wakeIndicator.textContent = '○ 息屏待机';
-      });
-    } catch {
-      el.wakeIndicator.textContent = '● 护眼模式';
-    }
+      await navigator.wakeLock.request('screen');
+    } catch {}
   }
 
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') {
-      requestWakeLock();
-    }
-  });
-
-  // ---------- 主题与头部渲染 ----------
+  // ---------- 主题与界面渲染 ----------
 
   function applyTheme(themeId) {
     const theme = THEMES.find(t => t.id === themeId) || THEMES[0];
@@ -512,42 +442,9 @@
     saveState();
   }
 
-  function renderTopBar() {
-    const name = (state.settings.childName || '宝贝').trim();
-    el.boardTitle.textContent = `${name}的每日日程板`;
-
-    el.soundIcon.textContent = state.settings.soundEnabled ? '🔔' : '🔕';
-    el.soundLabel.textContent = state.settings.soundEnabled ? '提醒开' : '已静音';
-  }
-
-  // ---------- 核心时钟 & 焦点任务渲染 ----------
-
-  function getActiveOrNextTask(sortedTasks, doneSet, nowMin) {
-    // 1. 优先找正在时间段内且未完成的任务
-    const ongoingUndone = sortedTasks.find(t => {
-      const s = timeToMinutes(t.start);
-      const e = timeToMinutes(t.end);
-      return nowMin >= s && nowMin < e && !doneSet.has(t.id);
-    });
-    if (ongoingUndone) return { task: ongoingUndone, mode: 'ongoing' };
-
-    // 2. 找下一个即将开始的未完成任务
-    const upcoming = sortedTasks.find(t => timeToMinutes(t.start) > nowMin && !doneSet.has(t.id));
-    if (upcoming) return { task: upcoming, mode: 'upcoming' };
-
-    // 3. 找还有未完成（已过时间）的任务
-    const overdue = sortedTasks.find(t => !doneSet.has(t.id));
-    if (overdue) return { task: overdue, mode: 'overdue' };
-
-    // 4. 全部完成
-    return { task: null, mode: 'all-done' };
-  }
-
-  function updateClockAndFocus() {
+  function updateClock() {
     const now = new Date();
     const todayKey = getTodayKey(now);
-
-    // 跨午夜自动切换到新的一天
     if (todayKey !== currentDateKey) {
       currentDateKey = todayKey;
       celebratedToday = false;
@@ -555,106 +452,21 @@
       renderAll();
       return;
     }
-
     const hh = String(now.getHours()).padStart(2, '0');
     const mm = String(now.getMinutes()).padStart(2, '0');
-    const ss = String(now.getSeconds()).padStart(2, '0');
     el.clockTime.textContent = `${hh}:${mm}`;
-    el.clockSeconds.textContent = `${ss} 秒`;
-
     const weekdays = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
     el.dateDisplay.textContent = `${now.getMonth() + 1}月${now.getDate()}日 · ${weekdays[now.getDay()]}`;
-
-    const hour = now.getHours();
-    let period = '晚上好';
-    if (hour >= 5 && hour < 9) period = '早上好';
-    else if (hour >= 9 && hour < 12) period = '上午好';
-    else if (hour >= 12 && hour < 14) period = '中午好';
-    else if (hour >= 14 && hour < 18) period = '下午好';
-    el.periodBadge.textContent = period;
-
-    const record = ensureTodayRecord();
-    const doneSet = new Set(record.doneIds);
-    const sorted = getSortedTasks();
-    const nowMin = getCurrentMinutes(now);
-
-    // 检查是否正好到达某项未完成任务的开始时间（每分钟触发一次）
-    const currentHHMM = `${hh}:${mm}`;
-    const remindKey = `${todayKey}_${currentHHMM}`;
-    if (now.getSeconds() === 0 && lastRemindedKey !== remindKey) {
-      const startingTask = sorted.find(t => t.start === currentHHMM && !doneSet.has(t.id));
-      if (startingTask) {
-        lastRemindedKey = remindKey;
-        showReminder(startingTask);
-      }
-    }
-
-    renderFocusCard(sorted, doneSet, nowMin);
   }
 
-  function renderFocusCard(sorted, doneSet, nowMin) {
-    const { task, mode } = getActiveOrNextTask(sorted, doneSet, nowMin);
-
-    if (mode === 'all-done') {
-      el.focusTag.textContent = '今日达成';
-      el.focusTimeRange.textContent = '全部完成';
-      el.focusIcon.textContent = '🏆';
-      el.focusTitle.textContent = '今天所有任务都完成啦！';
-      el.focusNote.textContent = state.settings.rewardText || '好好休息，享受自由时间吧';
-      el.focusProgressWrap.classList.add('hidden');
-      el.focusCompleteBtn.disabled = true;
-      el.focusCompleteLabel.textContent = '今日任务已全部打卡 ✓';
-      el.focusCompleteBtn.dataset.taskId = '';
-      el.nextHint.textContent = '今日自律满分';
-      return;
-    }
-
-    el.focusCompleteBtn.disabled = false;
-    el.focusCompleteBtn.dataset.taskId = task.id;
-    el.focusTimeRange.textContent = `${task.start} - ${task.end}`;
-    el.focusIcon.textContent = task.icon;
-    el.focusTitle.textContent = task.title;
-    el.focusNote.textContent = task.note || `完成后可获得 ${task.stars} 颗小星星`;
-    el.focusCompleteLabel.textContent = `完成这项任务 (+${task.stars} ★)`;
-
-    const sMin = timeToMinutes(task.start);
-    const eMin = timeToMinutes(task.end);
-
-    if (mode === 'ongoing') {
-      el.focusTag.textContent = '正在进行';
-      el.focusProgressWrap.classList.remove('hidden');
-      const total = Math.max(1, eMin - sMin);
-      const elapsed = Math.min(total, Math.max(0, nowMin - sMin));
-      const pct = Math.round((elapsed / total) * 100);
-      const leftMin = Math.max(1, Math.ceil(eMin - nowMin));
-      el.focusProgressFill.style.width = `${pct}%`;
-      el.focusProgressText.textContent = `还剩 ${leftMin} 分钟`;
-      el.nextHint.textContent = `专注当前：${task.title}`;
-    } else if (mode === 'upcoming') {
-      el.focusTag.textContent = '下一项预告';
-      el.focusProgressWrap.classList.add('hidden');
-      const waitMin = Math.max(1, Math.ceil(sMin - nowMin));
-      const waitText = waitMin >= 60 ? `${Math.floor(waitMin / 60)} 小时 ${waitMin % 60} 分钟后开始` : `${waitMin} 分钟后开始`;
-      el.nextHint.textContent = waitText;
-    } else {
-      el.focusTag.textContent = '待补打卡';
-      el.focusProgressWrap.classList.add('hidden');
-      el.nextHint.textContent = '完成后别忘了点一下打卡哦';
-    }
+  function renderTopBar() {
+    const name = (state.settings.childName || '宝贝').trim();
+    el.boardTitle.textContent = `${name}的今日任务`;
+    el.soundIcon.textContent = state.settings.soundEnabled ? '🔔' : '🔕';
+    el.soundLabel.textContent = state.settings.soundEnabled ? '音效开' : '已静音';
   }
 
-  function showReminder(task) {
-    el.reminderEmoji.textContent = task.icon;
-    el.reminderTitle.textContent = `到时间啦：${task.title}`;
-    el.reminderSub.textContent = task.note || `${task.start} - ${task.end}，准备开始吧`;
-    el.reminderBanner.classList.remove('hidden');
-    playChime('remind');
-    speakText(`现在是${task.start}，该${task.title}啦`);
-  }
-
-  // ---------- 进度、星星、徽章与时间轴渲染 ----------
-
-  function renderRewards() {
+  function renderSummary() {
     const record = ensureTodayRecord();
     const doneSet = new Set(record.doneIds);
     const total = state.tasks.length;
@@ -679,87 +491,81 @@
     ];
 
     el.badgesRow.innerHTML = badges
-      .map(
-        b => `<span class="mini-badge ${b.earned ? 'earned' : ''}">${b.icon} ${b.label}</span>`
-      )
+      .map(b => `<span class="mini-badge ${b.earned ? 'earned' : ''}">${b.icon} ${b.label}</span>`)
       .join('');
   }
 
-  function renderTimeline() {
+  function groupTasksByCategory() {
+    const groups = new Map();
+    state.tasks.forEach(t => {
+      const cat = (t.category || '每日任务').trim();
+      if (!groups.has(cat)) groups.set(cat, []);
+      groups.get(cat).push(t);
+    });
+    return groups;
+  }
+
+  function renderBoard() {
     const record = ensureTodayRecord();
     const doneSet = new Set(record.doneIds);
-    const sorted = getSortedTasks();
-    const nowMin = getCurrentMinutes();
+    const groups = groupTasksByCategory();
 
-    const filtered = sorted.filter(t => {
-      const isDone = doneSet.has(t.id);
-      if (currentFilter === 'todo') return !isDone;
-      if (currentFilter === 'done') return isDone;
-      return true;
-    });
-
-    if (!filtered.length) {
-      el.timelineList.innerHTML = `<div class="empty-state">${
-        currentFilter === 'todo'
-          ? '太棒了，待完成任务都清空啦！🎉'
-          : currentFilter === 'done'
-          ? '还没有完成的任务，从第一项开始吧 🌱'
-          : '暂无日程任务，请点击右上角「家长模式」添加'
-      }</div>`;
+    if (!groups.size) {
+      el.categoryBoard.innerHTML = `<div class="empty-state">还没有添加今日任务，请点击右上角「🔒 家长模式」添加</div>`;
       return;
     }
 
-    el.timelineList.innerHTML = filtered
-      .map(t => {
-        const isDone = doneSet.has(t.id);
-        const sMin = timeToMinutes(t.start);
-        const eMin = timeToMinutes(t.end);
-        const isCurrent = !isDone && nowMin >= sMin && nowMin < eMin;
+    const html = [];
+    groups.forEach((tasks, category) => {
+      const catDone = tasks.filter(t => doneSet.has(t.id)).length;
+      const allCatDone = tasks.length > 0 && catDone === tasks.length;
 
-        return `
-          <article class="task-card ${isDone ? 'is-done' : ''} ${isCurrent ? 'is-current' : ''}" data-id="${t.id}">
-            <div class="task-time-col">
-              <div class="task-start-time">${t.start}</div>
-              <div class="task-end-time">至 ${t.end}</div>
-            </div>
-            <div class="task-emoji" aria-hidden="true">${t.icon}</div>
-            <div class="task-info">
-              <div class="task-title-row">
-                <h3 class="task-title">${escapeHtml(t.title)}</h3>
-                ${isCurrent ? '<span class="task-now-pill">正在进行</span>' : ''}
-              </div>
-              <div class="task-meta-row">
-                <span class="task-star-tag">+${t.stars} ★</span>
-                ${t.note ? `<span>${escapeHtml(t.note)}</span>` : ''}
-              </div>
-            </div>
+      const itemsHtml = tasks
+        .map(t => {
+          const isDone = doneSet.has(t.id);
+          return `
             <button
-              class="task-check-btn"
+              class="task-item ${isDone ? 'is-done' : ''}"
               type="button"
               data-toggle-id="${t.id}"
-              aria-label="${isDone ? '已完成' : '标记完成'} ${escapeHtml(t.title)}"
-            >✓</button>
-          </article>
-        `;
-      })
-      .join('');
-  }
+              aria-pressed="${isDone}"
+            >
+              <span class="task-check-circle" aria-hidden="true">✓</span>
+              <span class="task-emoji" aria-hidden="true">${t.icon}</span>
+              <span class="task-body">
+                <div class="task-title">${escapeHtml(t.title)}</div>
+                ${t.note ? `<div class="task-note">${escapeHtml(t.note)}</div>` : ''}
+              </span>
+              <span class="task-star-tag">+${t.stars} ★</span>
+            </button>
+          `;
+        })
+        .join('');
 
-  function escapeHtml(str) {
-    return String(str)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
+      html.push(`
+        <section class="category-card ${allCatDone ? 'all-cat-done' : ''}">
+          <div class="category-header">
+            <div class="category-title-wrap">
+              <span class="category-badge-dot" aria-hidden="true"></span>
+              <h2 class="category-title">${escapeHtml(category)}</h2>
+            </div>
+            <span class="category-count">${allCatDone ? '全部完成 ✓' : `${catDone} / ${tasks.length}`}</span>
+          </div>
+          <div class="category-tasks">
+            ${itemsHtml}
+          </div>
+        </section>
+      `);
+    });
+
+    el.categoryBoard.innerHTML = html.join('');
   }
 
   function showToast(msg) {
     el.celebrationText.textContent = msg;
     el.celebrationToast.classList.remove('hidden');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => {
-      el.celebrationToast.classList.add('hidden');
-    }, 2600);
+    toastTimer = setTimeout(() => el.celebrationToast.classList.add('hidden'), 2400);
   }
 
   function toggleTaskDone(taskId) {
@@ -769,7 +575,6 @@
     const idx = record.doneIds.indexOf(taskId);
 
     if (idx >= 0) {
-      // 取消打卡：如果开启了防误触锁定，需家长输密码
       if (state.settings.lockDone) {
         openPinModal('输入家长密码以取消该打卡', () => {
           const curIdx = record.doneIds.indexOf(taskId);
@@ -789,7 +594,6 @@
       return;
     }
 
-    // 标记完成
     record.doneIds.push(taskId);
     markHistoryChanged();
     renderAll();
@@ -810,9 +614,9 @@
 
   function renderAll() {
     renderTopBar();
-    renderRewards();
-    renderTimeline();
-    updateClockAndFocus();
+    renderSummary();
+    renderBoard();
+    updateClock();
   }
 
   // ---------- 家长 PIN 密码弹窗 ----------
@@ -837,9 +641,7 @@
   }
 
   function updatePinDots() {
-    el.pinDots.forEach((dot, i) => {
-      dot.classList.toggle('filled', i < pinBuffer.length);
-    });
+    el.pinDots.forEach((dot, i) => dot.classList.toggle('filled', i < pinBuffer.length));
   }
 
   function handlePinInput(num) {
@@ -847,7 +649,6 @@
     pinBuffer += num;
     el.pinError.textContent = '';
     updatePinDots();
-
     if (pinBuffer.length === 4) {
       if (pinBuffer === state.settings.pin) {
         const cb = pinCallback;
@@ -879,26 +680,33 @@
     renderAll();
   }
 
+  function updateCategorySuggestions() {
+    const defaults = ['学习任务', '运动护眼', '生活好习惯', '兴趣特长'];
+    const existing = state.tasks.map(t => t.category);
+    const allCats = [...new Set([...defaults, ...existing])];
+    el.categorySuggestions.innerHTML = allCats.map(c => `<option value="${escapeHtml(c)}"></option>`).join('');
+  }
+
   function resetTaskForm() {
     el.editTaskId.value = '';
-    el.taskStart.value = '16:00';
-    el.taskEnd.value = '16:30';
-    el.taskIcon.value = '📖';
+    el.taskCategory.value = state.tasks[0]?.category || '学习任务';
+    el.taskIcon.value = '✏️';
     el.taskStars.value = '2';
     el.taskTitle.value = '';
     el.taskNote.value = '';
     el.saveTaskBtn.textContent = '+ 添加任务';
     el.cancelEditBtn.classList.add('hidden');
+    updateCategorySuggestions();
   }
 
   function renderAdminTaskList() {
-    const sorted = getSortedTasks();
-    el.adminTaskList.innerHTML = sorted
+    updateCategorySuggestions();
+    el.adminTaskList.innerHTML = state.tasks
       .map(
         t => `
         <div class="admin-task-item">
           <div class="admin-task-left">
-            <span class="admin-task-time">${t.start}-${t.end}</span>
+            <span class="admin-cat-tag">${escapeHtml(t.category)}</span>
             <span>${t.icon}</span>
             <span class="admin-task-name">${escapeHtml(t.title)}</span>
             <span class="task-star-tag">+${t.stars}★</span>
@@ -917,7 +725,6 @@
     el.settingChildName.value = state.settings.childName || '';
     el.settingRewardText.value = state.settings.rewardText || '';
     el.settingLockDone.checked = Boolean(state.settings.lockDone);
-    el.settingVoice.checked = Boolean(state.settings.voiceEnabled);
     el.settingNewPin.value = '';
     el.settingsFeedback.textContent = '';
   }
@@ -951,11 +758,8 @@
       });
     }
 
-    const fullDays = days.filter(d => d.full).length;
-    const avgRate = Math.round(days.reduce((s, d) => s + d.pct, 0) / days.length);
-
-    el.statFullDays.textContent = `${fullDays} 天`;
-    el.statAvgRate.textContent = `${avgRate}%`;
+    el.statFullDays.textContent = `${days.filter(d => d.full).length} 天`;
+    el.statAvgRate.textContent = `${Math.round(days.reduce((s, d) => s + d.pct, 0) / days.length)}%`;
 
     el.statsChart.innerHTML = days
       .map(
@@ -976,8 +780,7 @@
 
   el.themeBtn.addEventListener('click', () => {
     const idx = THEMES.findIndex(t => t.id === state.settings.theme);
-    const next = THEMES[(idx + 1) % THEMES.length];
-    applyTheme(next.id);
+    applyTheme(THEMES[(idx + 1) % THEMES.length].id);
   });
 
   el.soundBtn.addEventListener('click', () => {
@@ -987,52 +790,26 @@
     if (state.settings.soundEnabled) playChime('check');
   });
 
-  el.kioskGuideBtn.addEventListener('click', () => {
-    el.kioskModal.classList.remove('hidden');
-  });
-
+  el.kioskGuideBtn.addEventListener('click', () => el.kioskModal.classList.remove('hidden'));
   el.closeKioskBtn.addEventListener('click', () => el.kioskModal.classList.add('hidden'));
   el.okKioskBtn.addEventListener('click', () => el.kioskModal.classList.add('hidden'));
 
-  el.parentBtn.addEventListener('click', () => {
-    openPinModal('输入家长密码', openParentModal);
+  el.parentBtn.addEventListener('click', () => openPinModal('输入家长密码', openParentModal));
+
+  el.categoryBoard.addEventListener('click', e => {
+    const card = e.target.closest('[data-toggle-id]');
+    if (!card) return;
+    toggleTaskDone(card.dataset.toggleId);
   });
 
-  el.dismissReminderBtn.addEventListener('click', () => {
-    el.reminderBanner.classList.add('hidden');
-  });
-
-  el.focusCompleteBtn.addEventListener('click', () => {
-    const id = el.focusCompleteBtn.dataset.taskId;
-    if (id) toggleTaskDone(id);
-  });
-
-  el.timelineList.addEventListener('click', e => {
-    const btn = e.target.closest('[data-toggle-id]');
-    if (!btn) return;
-    toggleTaskDone(btn.dataset.toggleId);
-  });
-
-  el.filterPills.forEach(pill => {
-    pill.addEventListener('click', () => {
-      el.filterPills.forEach(p => p.classList.remove('active'));
-      pill.classList.add('active');
-      currentFilter = pill.dataset.filter;
-      renderTimeline();
-    });
-  });
-
-  el.closeAllDoneBtn.addEventListener('click', () => {
-    el.allDoneModal.classList.add('hidden');
-  });
-
+  el.closeAllDoneBtn.addEventListener('click', () => el.allDoneModal.classList.add('hidden'));
   el.closePinBtn.addEventListener('click', closePinModal);
+
   el.pinPad.addEventListener('click', e => {
     const btn = e.target.closest('button');
     if (!btn) return;
-    if (btn.dataset.num !== undefined) {
-      handlePinInput(btn.dataset.num);
-    } else if (btn.dataset.action === 'clear') {
+    if (btn.dataset.num !== undefined) handlePinInput(btn.dataset.num);
+    else if (btn.dataset.action === 'clear') {
       pinBuffer = '';
       el.pinError.textContent = '';
       updatePinDots();
@@ -1058,9 +835,8 @@
   el.taskForm.addEventListener('submit', e => {
     e.preventDefault();
     const title = el.taskTitle.value.trim();
+    const category = el.taskCategory.value.trim() || '每日任务';
     if (!title) return;
-    const start = el.taskStart.value;
-    const end = el.taskEnd.value;
     const icon = el.taskIcon.value;
     const stars = Number(el.taskStars.value) || 2;
     const note = el.taskNote.value.trim();
@@ -1068,19 +844,9 @@
 
     if (editId) {
       const target = state.tasks.find(t => t.id === editId);
-      if (target) {
-        Object.assign(target, { start, end, icon, stars, title, note });
-      }
+      if (target) Object.assign(target, { category, icon, stars, title, note });
     } else {
-      state.tasks.push({
-        id: 't_' + Date.now(),
-        start,
-        end,
-        icon,
-        stars,
-        title,
-        note
-      });
+      state.tasks.push({ id: 't_' + Date.now(), category, icon, stars, title, note });
     }
 
     markConfigChanged();
@@ -1097,8 +863,7 @@
       const t = state.tasks.find(item => item.id === editBtn.dataset.editId);
       if (!t) return;
       el.editTaskId.value = t.id;
-      el.taskStart.value = t.start;
-      el.taskEnd.value = t.end;
+      el.taskCategory.value = t.category;
       el.taskIcon.value = t.icon;
       el.taskStars.value = String(t.stars);
       el.taskTitle.value = t.title;
@@ -1140,7 +905,7 @@
     markConfigChanged();
     renderAdminTaskList();
     renderAll();
-    showToast('已恢复推荐日程模板');
+    showToast('已恢复推荐分类模板');
   });
 
   el.savePinBtn.addEventListener('click', () => {
@@ -1159,7 +924,6 @@
     state.settings.childName = el.settingChildName.value.trim() || '宝贝';
     state.settings.rewardText = el.settingRewardText.value.trim() || '可以找爸爸妈妈兑换 20 分钟自由时间';
     state.settings.lockDone = el.settingLockDone.checked;
-    state.settings.voiceEnabled = el.settingVoice.checked;
     markConfigChanged();
     renderAll();
     el.settingsFeedback.textContent = '✓ 设置已保存';
@@ -1199,7 +963,7 @@
     await pushToCloud(false);
   });
 
-  // ---------- 初始化与 PWA Service Worker 注册 ----------
+  // ---------- 初始化 ----------
 
   function init() {
     ensureTodayRecord();
@@ -1208,11 +972,9 @@
     requestWakeLock();
     updateSyncStatusUI();
 
-    if (syncConfig.gistId) {
-      pullFromCloud(true);
-    }
+    if (syncConfig.gistId) pullFromCloud(true);
 
-    setInterval(updateClockAndFocus, 1000);
+    setInterval(updateClock, 1000);
     setInterval(() => {
       if (syncConfig.gistId && document.visibilityState === 'visible' && el.parentModal.classList.contains('hidden')) {
         pullFromCloud(true);
@@ -1220,8 +982,9 @@
     }, 30000);
 
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible' && syncConfig.gistId) {
-        pullFromCloud(true);
+      if (document.visibilityState === 'visible') {
+        requestWakeLock();
+        if (syncConfig.gistId) pullFromCloud(true);
       }
     });
 

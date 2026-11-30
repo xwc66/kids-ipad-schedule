@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <meta name="apple-mobile-web-app-title" content="今日日程板" />
-  <meta name="theme-color" content="#F6F2E9" id="theme-color-meta" />
-  <title>今日日程板 · 极简护眼儿童日程</title>
+  <meta name="apple-mobile-web-app-title" content="今日任务板" />
+  <meta name="theme-color" content="#F5F1E8" id="theme-color-meta" />
+  <title>今日任务板 · 极简护眼儿童日程</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
@@ -15,25 +15,30 @@
 </head>
 <body>
   <div class="app-shell">
-    <!-- 顶部极简导航栏 -->
+    <!-- 顶部极简栏 -->
     <header class="top-bar">
       <div class="brand-area">
         <div class="brand-dot" aria-hidden="true"></div>
         <div>
-          <h1 class="app-title" id="board-title">宝贝的每日日程板</h1>
-          <p class="date-subtitle" id="date-display">正在加载日期...</p>
+          <h1 class="app-title" id="board-title">宝贝的今日任务</h1>
+          <div class="meta-line">
+            <span id="date-display">正在加载日期...</span>
+            <span class="dot-sep">·</span>
+            <span class="mini-clock" id="clock-time">00:00</span>
+            <span class="cloud-pill hidden" id="cloud-indicator">☁️ 已同步</span>
+          </div>
         </div>
       </div>
 
       <div class="top-actions">
-        <button class="pill-btn" id="theme-btn" type="button" aria-label="切换护眼配色" title="切换护眼配色">
+        <button class="pill-btn" id="theme-btn" type="button" aria-label="切换护眼配色">
           <span class="btn-icon" id="theme-icon">🌿</span>
           <span class="btn-label" id="theme-label">暖纸护眼</span>
         </button>
 
-        <button class="pill-btn" id="sound-btn" type="button" aria-label="切换提示音" title="切换提示音">
+        <button class="pill-btn" id="sound-btn" type="button" aria-label="切换提示音">
           <span class="btn-icon" id="sound-icon">🔔</span>
-          <span class="btn-label" id="sound-label">提醒开</span>
+          <span class="btn-label" id="sound-label">音效开</span>
         </button>
 
         <button class="pill-btn" id="kiosk-guide-btn" type="button" aria-label="iPad 霸屏设置指南">
@@ -48,105 +53,35 @@
       </div>
     </header>
 
-    <!-- 到点提醒横幅（默认隐藏） -->
-    <div class="reminder-banner hidden" id="reminder-banner" role="alert">
-      <div class="reminder-content">
-        <span class="reminder-emoji" id="reminder-emoji">⏰</span>
-        <div>
-          <div class="reminder-title" id="reminder-title">到时间啦</div>
-          <div class="reminder-sub" id="reminder-sub">准备开始下一项任务吧</div>
+    <!-- 今日总进度条 + 星星与徽章摘要栏 -->
+    <section class="summary-bar">
+      <div class="summary-left">
+        <div class="summary-numbers">
+          <span class="summary-label">今日进度</span>
+          <strong class="summary-count" id="progress-summary">0 / 0 项</strong>
+        </div>
+        <div class="overall-bar">
+          <div class="overall-bar-fill" id="overall-bar-fill"></div>
         </div>
       </div>
-      <button class="btn-primary btn-sm" id="dismiss-reminder-btn" type="button">我知道啦</button>
-    </div>
 
-    <!-- 主内容双栏区域（iPad 横屏左右双栏，竖屏上下堆叠） -->
-    <main class="main-grid">
-      <!-- 左侧：电子大时钟 + 当前聚焦任务 + 今日星星与徽章 -->
-      <section class="left-panel">
-        <!-- 大时钟卡片 -->
-        <div class="card clock-card">
-          <div class="clock-period-row">
-            <span class="period-badge" id="period-badge">下午好</span>
-            <div class="status-dots">
-              <span class="wake-indicator hidden" id="cloud-indicator" title="云端远程同步状态">☁️ 已同步</span>
-              <span class="wake-indicator" id="wake-indicator" title="保持屏幕常亮">● 护眼常亮</span>
-            </div>
-          </div>
-          <div class="clock-digits" id="clock-time">00:00</div>
-          <div class="clock-seconds-row">
-            <span id="clock-seconds">00 秒</span>
-            <span class="divider">·</span>
-            <span id="next-hint">保持节奏，慢慢来</span>
-          </div>
+      <div class="summary-right">
+        <div class="badges-row" id="badges-row"></div>
+        <div class="star-counter">
+          <span class="star-icon">★</span>
+          <span class="star-num" id="today-stars">0</span>
+          <span class="star-unit">颗星</span>
         </div>
+      </div>
+    </section>
 
-        <!-- 当前/下一项焦点任务卡片 -->
-        <div class="card focus-card" id="focus-card">
-          <div class="focus-header">
-            <span class="focus-tag" id="focus-tag">当前任务</span>
-            <span class="focus-time-range" id="focus-time-range">--:--</span>
-          </div>
-          <div class="focus-body">
-            <div class="focus-icon" id="focus-icon">📖</div>
-            <div class="focus-text">
-              <h2 class="focus-title" id="focus-title">今日任务已安排好</h2>
-              <p class="focus-note" id="focus-note">按时间顺序一项项完成吧</p>
-            </div>
-          </div>
-          <div class="focus-progress-wrap" id="focus-progress-wrap">
-            <div class="focus-progress-track">
-              <div class="focus-progress-fill" id="focus-progress-fill"></div>
-            </div>
-            <span class="focus-progress-text" id="focus-progress-text">进行中</span>
-          </div>
-          <button class="btn-complete-hero" id="focus-complete-btn" type="button">
-            <span class="check-circle">✓</span>
-            <span id="focus-complete-label">完成这项任务</span>
-          </button>
-        </div>
-
-        <!-- 今日进度与星星徽章卡片 -->
-        <div class="card reward-card">
-          <div class="reward-top">
-            <div>
-              <div class="reward-label">今日完成进度</div>
-              <div class="reward-count" id="progress-summary">0 / 0 项</div>
-            </div>
-            <div class="star-counter" id="star-counter">
-              <span class="star-icon">★</span>
-              <span class="star-num" id="today-stars">0</span>
-              <span class="star-unit">颗星</span>
-            </div>
-          </div>
-          <div class="overall-bar">
-            <div class="overall-bar-fill" id="overall-bar-fill"></div>
-          </div>
-          <div class="badges-row" id="badges-row">
-            <!-- 动态渲染徽章 -->
-          </div>
-        </div>
-      </section>
-
-      <!-- 右侧：每日日程时间轴 -->
-      <section class="right-panel">
-        <div class="timeline-header">
-          <h2 class="section-title">今日时间轴</h2>
-          <div class="filter-pills" role="tablist" aria-label="任务筛选">
-            <button class="filter-pill active" data-filter="all" type="button">全部</button>
-            <button class="filter-pill" data-filter="todo" type="button">待完成</button>
-            <button class="filter-pill" data-filter="done" type="button">已完成</button>
-          </div>
-        </div>
-
-        <div class="timeline-list" id="timeline-list">
-          <!-- 动态渲染任务卡片 -->
-        </div>
-      </section>
+    <!-- 主内容区：按分类展示每日任务（点击一项完成一项） -->
+    <main class="category-board" id="category-board">
+      <!-- 动态渲染分类卡片 -->
     </main>
   </div>
 
-  <!-- 星星飞舞鼓励层 -->
+  <!-- 温和鼓励气泡 -->
   <div class="celebration-toast hidden" id="celebration-toast" aria-live="polite">
     <span class="toast-star">★</span>
     <span id="celebration-text">真棒！获得 2 颗小星星</span>
@@ -204,46 +139,48 @@
       <div class="modal-header">
         <div>
           <h2 class="modal-title">家长管理中心</h2>
-          <p class="modal-subtitle">修改后的日程会自动保存在本机，每日自动循环使用</p>
+          <p class="modal-subtitle">修改后的分类任务会自动保存，如已开启远程同步则自动更新到 iPad</p>
         </div>
         <button class="icon-close-btn" id="close-parent-btn" type="button" aria-label="退出家长模式">✕</button>
       </div>
 
       <div class="admin-tabs" role="tablist">
-        <button class="admin-tab active" data-tab="tasks" type="button">日程任务</button>
+        <button class="admin-tab active" data-tab="tasks" type="button">分类任务</button>
         <button class="admin-tab" data-tab="settings" type="button">偏好与密码</button>
         <button class="admin-tab" data-tab="sync" type="button">☁️ 远程同步</button>
         <button class="admin-tab" data-tab="stats" type="button">7日打卡统计</button>
       </div>
 
-      <!-- Tab 1: 日程任务管理 -->
+      <!-- Tab 1: 分类任务管理 -->
       <div class="admin-panel active" id="tab-tasks">
         <form class="task-form" id="task-form">
           <input type="hidden" id="edit-task-id" />
           <div class="form-row">
-            <label class="form-field">
-              <span>开始时间</span>
-              <input type="time" id="task-start" required />
-            </label>
-            <label class="form-field">
-              <span>结束时间</span>
-              <input type="time" id="task-end" required />
+            <label class="form-field form-field-grow">
+              <span>所属分类（可选或直接输入新分类）</span>
+              <input type="text" id="task-category" list="category-suggestions" placeholder="例如：学习任务" maxlength="12" required />
+              <datalist id="category-suggestions">
+                <option value="学习任务"></option>
+                <option value="运动护眼"></option>
+                <option value="生活好习惯"></option>
+                <option value="兴趣特长"></option>
+              </datalist>
             </label>
             <label class="form-field form-field-sm">
               <span>图标</span>
               <select id="task-icon">
+                <option value="✏️">✏️ 作业</option>
+                <option value="📖">📖 阅读</option>
+                <option value="🔤">🔤 英语</option>
+                <option value="🎹">🎹 练琴</option>
+                <option value="🎨">🎨 画画</option>
+                <option value="🏃">🏃 运动</option>
+                <option value="👀">👀 护眼</option>
                 <option value="🌅">🌅 起床</option>
                 <option value="🪥">🪥 洗漱</option>
                 <option value="🥣">🥣 吃饭</option>
-                <option value="📖">📖 阅读</option>
-                <option value="✏️">✏️ 作业</option>
-                <option value="🎹">🎹 练琴</option>
-                <option value="🏃">🏃 运动</option>
-                <option value="🎨">🎨 画画</option>
-                <option value="🧩">🧩 益智</option>
                 <option value="🧹">🧹 整理</option>
-                <option value="🛁">🛁 洗澡</option>
-                <option value="🌙">🌙 睡觉</option>
+                <option value="🌙">🌙 早睡</option>
                 <option value="⭐">⭐ 其他</option>
               </select>
             </label>
@@ -260,11 +197,11 @@
           <div class="form-row">
             <label class="form-field form-field-grow">
               <span>任务名称</span>
-              <input type="text" id="task-title" placeholder="例如：认真完成语文和数学作业" maxlength="30" required />
+              <input type="text" id="task-title" placeholder="例如：完成语文和数学作业" maxlength="30" required />
             </label>
             <label class="form-field form-field-grow">
               <span>小提示（选填）</span>
-              <input type="text" id="task-note" placeholder="例如：坐姿端正，眼睛离书本一尺" maxlength="40" />
+              <input type="text" id="task-note" placeholder="例如：坐姿端正，字迹工整" maxlength="40" />
             </label>
           </div>
           <div class="form-actions">
@@ -304,14 +241,6 @@
             </div>
             <input type="checkbox" id="setting-lock-done" />
           </label>
-
-          <label class="toggle-row">
-            <div>
-              <div class="toggle-title">到点中文语音播报</div>
-              <div class="toggle-desc">任务开始时除轻柔风铃声外，自动语音播报任务名称</div>
-            </div>
-            <input type="checkbox" id="setting-voice" />
-          </label>
         </div>
 
         <div class="settings-group">
@@ -345,7 +274,7 @@
         <div class="settings-group">
           <label class="form-field">
             <span>云端同步 ID（GitHub Gist ID）</span>
-            <input type="text" id="sync-gist-id" placeholder="例如：a1b2c3d4e5f6..." autocomplete="off" />
+            <input type="text" id="sync-gist-id" placeholder="例如：fa25573d8df21980241e174e1147dc50" autocomplete="off" />
           </label>
           <label class="form-field">
             <span>访问令牌（GitHub Token，仅需勾选 gist 权限）</span>
@@ -398,7 +327,7 @@
       <div class="modal-header">
         <div>
           <h2 class="modal-title">🛡️ iPad 真正「霸屏」设置指南</h2>
-          <p class="modal-subtitle">配合 iPadOS 原生「引导式访问」，无需越狱即可锁死在日程板中，切出必须输入密码</p>
+          <p class="modal-subtitle">配合 iPadOS 原生「引导式访问」，无需越狱即可锁死在任务板中，切出必须输入密码</p>
         </div>
         <button class="icon-close-btn" id="close-kiosk-btn" type="button" aria-label="关闭">✕</button>
       </div>
@@ -406,15 +335,15 @@
       <ol class="guide-steps">
         <li>
           <strong>第一步：安装为全屏桌面 App</strong>
-          <p>在 iPad 的 <b>Safari 浏览器</b>打开本页面 → 点击顶部「分享」图标（方框带向上箭头）→ 选择<b>「添加到主屏幕」</b>。之后直接从桌面图标启动，即全屏离线运行。</p>
+          <p>在 iPad 的 <b>Safari 浏览器</b>打开本页面 → 点击顶部「分享」图标 → 选择<b>「添加到主屏幕」</b>。之后直接从桌面图标启动，即全屏离线运行。</p>
         </li>
         <li>
           <strong>第二步：开启 iPad 系统「引导式访问」</strong>
-          <p>打开 iPad <b>设置 → 辅助功能 → 引导式访问</b>，打开开关，并点击<b>「密码设置」</b>设置一个只有家长知道的 6 位密码（可关闭面容/触控 ID 退出，确保只能输密码）。</p>
+          <p>打开 iPad <b>设置 → 辅助功能 → 引导式访问</b>，打开开关，并点击<b>「密码设置」</b>设置一个只有家长知道的密码（建议关闭面容/触控 ID 退出，确保只能输密码）。</p>
         </li>
         <li>
           <strong>第三步：一键霸屏 & 密码切换</strong>
-          <p>打开桌面上的「今日日程板」后，<b>快速连按三下 iPad 顶部电源键（或主屏幕 Home 键）</b> → 点右上角「开始」。此时 iPad 已被彻底锁死在本日程板内，无法返回桌面或切换其他任何 App！</p>
+          <p>打开桌面上的「今日任务板」后，<b>快速连按三下 iPad 顶部电源键（或主屏幕 Home 键）</b> → 点右上角「开始」。此时 iPad 已被彻底锁死在本任务板内，无法返回桌面或切换其他任何 App！</p>
           <p class="guide-tip">💡 <b>需要用 iPad 其他功能时：</b>再次连按三下电源键/Home 键 → 输入家长密码 → 点击左上角「结束」即可恢复正常。</p>
         </li>
       </ol>
