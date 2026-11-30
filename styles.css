@@ -263,6 +263,12 @@ body {
   color: var(--text-muted);
 }
 
+.status-dots {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
 .clock-digits {
   font-size: clamp(54px, 6.2vw, 76px);
   font-weight: 700;
@@ -1145,6 +1151,73 @@ body {
   font-size: 14px;
   color: var(--accent);
   font-weight: 600;
+}
+
+/* 云端远程同步面板 */
+.sync-status-card {
+  background: var(--bg);
+  border-radius: 14px;
+  padding: 14px 16px;
+  margin-bottom: 16px;
+}
+
+.sync-status-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.sync-badge {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+  background: var(--bg-subtle);
+  color: var(--text-sub);
+}
+
+.sync-badge.connected {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.sync-time {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.sync-desc {
+  font-size: 13px;
+  color: var(--text-sub);
+  line-height: 1.5;
+}
+
+.sync-actions {
+  flex-wrap: wrap;
+}
+
+.sync-feedback {
+  min-height: 22px;
+  margin-top: 8px;
+}
+
+.sync-help-box {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text-main);
+}
+
+.sync-help-box strong {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--accent);
 }
 
 /* 统计面板 */

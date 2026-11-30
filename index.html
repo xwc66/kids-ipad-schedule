@@ -68,7 +68,10 @@
         <div class="card clock-card">
           <div class="clock-period-row">
             <span class="period-badge" id="period-badge">下午好</span>
-            <span class="wake-indicator" id="wake-indicator" title="保持屏幕常亮">● 护眼常亮</span>
+            <div class="status-dots">
+              <span class="wake-indicator hidden" id="cloud-indicator" title="云端远程同步状态">☁️ 已同步</span>
+              <span class="wake-indicator" id="wake-indicator" title="保持屏幕常亮">● 护眼常亮</span>
+            </div>
           </div>
           <div class="clock-digits" id="clock-time">00:00</div>
           <div class="clock-seconds-row">
@@ -209,6 +212,7 @@
       <div class="admin-tabs" role="tablist">
         <button class="admin-tab active" data-tab="tasks" type="button">日程任务</button>
         <button class="admin-tab" data-tab="settings" type="button">偏好与密码</button>
+        <button class="admin-tab" data-tab="sync" type="button">☁️ 远程同步</button>
         <button class="admin-tab" data-tab="stats" type="button">7日打卡统计</button>
       </div>
 
@@ -326,7 +330,43 @@
         </div>
       </div>
 
-      <!-- Tab 3: 7日打卡统计 -->
+      <!-- Tab 3: 云端远程同步 -->
+      <div class="admin-panel" id="tab-sync">
+        <div class="sync-status-card">
+          <div class="sync-status-row">
+            <span class="sync-badge" id="sync-status-badge">未配置远程同步</span>
+            <span class="sync-time" id="sync-last-time"></span>
+          </div>
+          <p class="sync-desc">
+            配置一次后，你在手机或电脑上修改任务会自动推送到云端；家里的 iPad 每 30 秒自动拉取最新任务，并回传孩子今日打卡进度。
+          </p>
+        </div>
+
+        <div class="settings-group">
+          <label class="form-field">
+            <span>云端同步 ID（GitHub Gist ID）</span>
+            <input type="text" id="sync-gist-id" placeholder="例如：a1b2c3d4e5f6..." autocomplete="off" />
+          </label>
+          <label class="form-field">
+            <span>访问令牌（GitHub Token，仅需勾选 gist 权限）</span>
+            <input type="password" id="sync-token" placeholder="ghp_xxxx...（手机和 iPad 都填入即可双向同步）" autocomplete="off" />
+          </label>
+        </div>
+
+        <div class="form-actions sync-actions">
+          <button class="btn-primary" id="save-sync-btn" type="button">保存并测试连接</button>
+          <button class="btn-secondary" id="sync-pull-btn" type="button">↓ 立即拉取</button>
+          <button class="btn-secondary" id="sync-push-btn" type="button">↑ 立即推送</button>
+        </div>
+        <div class="save-feedback sync-feedback" id="sync-feedback"></div>
+
+        <div class="sync-help-box">
+          <strong>如何获取仅限 gist 权限的安全令牌？</strong>
+          <p>登录 GitHub → Settings → Developer settings → Personal access tokens → Tokens (classic) → Generate new token → 只勾选 <b>gist</b> → 有效期选 No expiration → 生成后复制到上方即可。</p>
+        </div>
+      </div>
+
+      <!-- Tab 4: 7日打卡统计 -->
       <div class="admin-panel" id="tab-stats">
         <div class="stats-summary-row">
           <div class="stat-box">

@@ -7,6 +7,8 @@
   'use strict';
 
   const STORAGE_KEY = 'kids_ipad_schedule_v1';
+  const SYNC_STORAGE_KEY = 'kids_ipad_sync_v1';
+  const GIST_FILENAME = 'schedule.json';
 
   const DEFAULT_TASKS = [
     { id: 't1', start: '07:30', end: '08:00', icon: '🌅', title: '起床、叠被子与洗漱', note: '自己刷牙洗脸，开启元气一天', stars: 2 },
@@ -44,15 +46,20 @@
     },
     tasks: DEFAULT_TASKS,
     // history: { 'YYYY-MM-DD': { doneIds: ['t1', ...], totalTasks: 7, earnedStars: 2 } }
-    history: {}
+    history: {},
+    configUpdatedAt: 0,
+    historyUpdatedAt: 0
   };
 
   let state = loadState();
+  let syncConfig = loadSyncConfig();
   let currentFilter = 'all';
   let pinBuffer = '';
   let pinCallback = null;
   let lastRemindedKey = '';
   let toastTimer = null;
+  let pushTimer = null;
+  let isSyncing = false;
   let audioCtx = null;
   let wakeLock = null;
   let currentDateKey = getTodayKey();
@@ -79,6 +86,7 @@
     dismissReminderBtn: document.getElementById('dismiss-reminder-btn'),
 
     periodBadge: document.getElementById('period-badge'),
+    cloudIndicator: document.getElementById('cloud-indicator'),
     wakeIndicator: document.getElementById('wake-indicator'),
     clockTime: document.getElementById('clock-time'),
     clockSeconds: document.getElementById('clock-seconds'),
@@ -146,6 +154,15 @@
     saveSettingsBtn: document.getElementById('save-settings-btn'),
     settingsFeedback: document.getElementById('settings-feedback'),
 
+    syncStatusBadge: document.getElementById('sync-status-badge'),
+    syncLastTime: document.getElementById('sync-last-time'),
+    syncGistId: document.getElementById('sync-gist-id'),
+    syncToken: document.getElementById('sync-token'),
+    saveSyncBtn: document.getElementById('save-sync-btn'),
+    syncPullBtn: document.getElementById('sync-pull-btn'),
+    syncPushBtn: document.getElementById('sync-push-btn'),
+    syncFeedback: document.getElementById('sync-feedback'),
+
     statTotalStars: document.getElementById('stat-total-stars'),
     statFullDays: document.getElementById('stat-full-days'),
     statAvgRate: document.getElementById('stat-avg-rate'),
@@ -166,7 +183,9 @@
       return {
         settings: { ...DEFAULT_STATE.settings, ...(parsed.settings || {}) },
         tasks: Array.isArray(parsed.tasks) && parsed.tasks.length ? parsed.tasks : structuredClone(DEFAULT_TASKS),
-        history: parsed.history || {}
+        history: parsed.history || {},
+        configUpdatedAt: Number(parsed.configUpdatedAt || 0),
+        historyUpdatedAt: Number(parsed.historyUpdatedAt || 0)
       };
     } catch {
       return structuredClone(DEFAULT_STATE);
@@ -175,6 +194,198 @@
 
   function saveState() {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  }
+
+  function loadSyncConfig() {
+    try {
+      const raw = localStorage.getItem(SYNC_STORAGE_KEY);
+      if (!raw) return { gistId: '', token: '', lastSyncAt: '' };
+      const parsed = JSON.parse(raw);
+      return {
+        gistId: String(parsed.gistId || '').trim(),
+        token: String(parsed.token || '').trim(),
+        lastSyncAt: String(parsed.lastSyncAt || '')
+      };
+    } catch {
+      return { gistId: '', token: '', lastSyncAt: '' };
+    }
+  }
+
+  function saveSyncConfig() {
+    localStorage.setItem(SYNC_STORAGE_KEY, JSON.stringify(syncConfig));
+  }
+
+  function formatSyncClock(date = new Date()) {
+    const hh = String(date.getHours()).padStart(2, '0');
+    const mm = String(date.getMinutes()).padStart(2, '0');
+    const ss = String(date.getSeconds()).padStart(2, '0');
+    return `${hh}:${mm}:${ss}`;
+  }
+
+  function updateSyncStatusUI(statusText = '', isError = false) {
+    const configured = Boolean(syncConfig.gistId);
+    el.cloudIndicator.classList.toggle('hidden', !configured);
+    if (configured) {
+      el.cloudIndicator.textContent = isError
+        ? '☁️ 同步离线'
+        : syncConfig.lastSyncAt
+        ? `☁️ 已同步 ${syncConfig.lastSyncAt.slice(0, 5)}`
+        : '☁️ 已连接';
+    }
+
+    if (el.syncStatusBadge) {
+      if (!configured) {
+        el.syncStatusBadge.textContent = '未配置远程同步';
+        el.syncStatusBadge.classList.remove('connected');
+      } else if (isError) {
+        el.syncStatusBadge.textContent = '连接异常（离线模式）';
+        el.syncStatusBadge.classList.remove('connected');
+      } else {
+        el.syncStatusBadge.textContent = syncConfig.token ? '双向云端同步已开启' : '仅拉取模式（未填令牌）';
+        el.syncStatusBadge.classList.add('connected');
+      }
+    }
+    if (el.syncLastTime) {
+      el.syncLastTime.textContent = syncConfig.lastSyncAt ? `最近同步：${syncConfig.lastSyncAt}` : '';
+    }
+    if (statusText && el.syncFeedback) {
+      el.syncFeedback.textContent = statusText;
+    }
+  }
+
+  function buildCloudPayload() {
+    return {
+      configUpdatedAt: state.configUpdatedAt || Date.now(),
+      historyUpdatedAt: state.historyUpdatedAt || Date.now(),
+      settings: {
+        childName: state.settings.childName,
+        rewardText: state.settings.rewardText,
+        lockDone: state.settings.lockDone,
+        voiceEnabled: state.settings.voiceEnabled
+      },
+      tasks: state.tasks,
+      history: state.history
+    };
+  }
+
+  async function pullFromCloud(silent = true) {
+    if (!syncConfig.gistId || isSyncing) return false;
+    isSyncing = true;
+    try {
+      const headers = { Accept: 'application/vnd.github+json' };
+      if (syncConfig.token) {
+        headers.Authorization = `Bearer ${syncConfig.token}`;
+      }
+      const res = await fetch(`https://api.github.com/gists/${encodeURIComponent(syncConfig.gistId)}`, {
+        method: 'GET',
+        headers,
+        cache: 'no-store'
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      const file = data.files && data.files[GIST_FILENAME];
+      if (!file || !file.content) throw new Error('未找到 schedule.json');
+      const remote = JSON.parse(file.content);
+
+      let changed = false;
+      if (Number(remote.configUpdatedAt || 0) > Number(state.configUpdatedAt || 0)) {
+        if (Array.isArray(remote.tasks) && remote.tasks.length) {
+          state.tasks = remote.tasks;
+        }
+        if (remote.settings) {
+          state.settings.childName = remote.settings.childName || state.settings.childName;
+          state.settings.rewardText = remote.settings.rewardText || state.settings.rewardText;
+          if (typeof remote.settings.lockDone === 'boolean') state.settings.lockDone = remote.settings.lockDone;
+          if (typeof remote.settings.voiceEnabled === 'boolean') state.settings.voiceEnabled = remote.settings.voiceEnabled;
+        }
+        state.configUpdatedAt = Number(remote.configUpdatedAt);
+        changed = true;
+      }
+
+      if (Number(remote.historyUpdatedAt || 0) > Number(state.historyUpdatedAt || 0)) {
+        if (remote.history && typeof remote.history === 'object') {
+          state.history = remote.history;
+          state.historyUpdatedAt = Number(remote.historyUpdatedAt);
+          changed = true;
+        }
+      }
+
+      syncConfig.lastSyncAt = formatSyncClock();
+      saveSyncConfig();
+      if (changed) {
+        saveState();
+        renderAll();
+        if (!el.parentModal.classList.contains('hidden')) {
+          renderAdminTaskList();
+          loadSettingsToForm();
+          renderStats();
+        }
+      }
+      updateSyncStatusUI(silent ? '' : '✓ 已从云端拉取最新日程');
+      return true;
+    } catch (err) {
+      updateSyncStatusUI(silent ? '' : `拉取失败：${err.message}`, true);
+      return false;
+    } finally {
+      isSyncing = false;
+    }
+  }
+
+  async function pushToCloud(silent = true) {
+    if (!syncConfig.gistId || !syncConfig.token) {
+      if (!silent) updateSyncStatusUI('请先填写 Gist ID 和 GitHub 令牌', true);
+      return false;
+    }
+    if (isSyncing) return false;
+    isSyncing = true;
+    try {
+      const payload = buildCloudPayload();
+      const res = await fetch(`https://api.github.com/gists/${encodeURIComponent(syncConfig.gistId)}`, {
+        method: 'PATCH',
+        headers: {
+          Accept: 'application/vnd.github+json',
+          Authorization: `Bearer ${syncConfig.token}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          files: {
+            [GIST_FILENAME]: {
+              content: JSON.stringify(payload, null, 2)
+            }
+          }
+        })
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      syncConfig.lastSyncAt = formatSyncClock();
+      saveSyncConfig();
+      updateSyncStatusUI(silent ? '' : '✓ 已推送到云端，iPad 将自动更新');
+      return true;
+    } catch (err) {
+      updateSyncStatusUI(silent ? '' : `推送失败：${err.message}`, true);
+      return false;
+    } finally {
+      isSyncing = false;
+    }
+  }
+
+  function schedulePush() {
+    if (!syncConfig.gistId || !syncConfig.token) return;
+    clearTimeout(pushTimer);
+    pushTimer = setTimeout(() => {
+      pushToCloud(true);
+    }, 700);
+  }
+
+  function markConfigChanged() {
+    state.configUpdatedAt = Date.now();
+    saveState();
+    schedulePush();
+  }
+
+  function markHistoryChanged() {
+    state.historyUpdatedAt = Date.now();
+    saveState();
+    schedulePush();
   }
 
   function getTodayKey(date = new Date()) {
@@ -565,7 +776,7 @@
           if (curIdx >= 0) {
             record.doneIds.splice(curIdx, 1);
             celebratedToday = false;
-            saveState();
+            markHistoryChanged();
             renderAll();
           }
         });
@@ -573,14 +784,14 @@
       }
       record.doneIds.splice(idx, 1);
       celebratedToday = false;
-      saveState();
+      markHistoryChanged();
       renderAll();
       return;
     }
 
     // 标记完成
     record.doneIds.push(taskId);
-    saveState();
+    markHistoryChanged();
     renderAll();
 
     const allDone = state.tasks.length > 0 && state.tasks.every(t => record.doneIds.includes(t.id));
@@ -658,6 +869,7 @@
     resetTaskForm();
     renderAdminTaskList();
     loadSettingsToForm();
+    loadSyncToForm();
     renderStats();
     el.parentModal.classList.remove('hidden');
   }
@@ -708,6 +920,13 @@
     el.settingVoice.checked = Boolean(state.settings.voiceEnabled);
     el.settingNewPin.value = '';
     el.settingsFeedback.textContent = '';
+  }
+
+  function loadSyncToForm() {
+    el.syncGistId.value = syncConfig.gistId || '';
+    el.syncToken.value = syncConfig.token || '';
+    el.syncFeedback.textContent = '';
+    updateSyncStatusUI();
   }
 
   function renderStats() {
@@ -864,7 +1083,7 @@
       });
     }
 
-    saveState();
+    markConfigChanged();
     resetTaskForm();
     renderAdminTaskList();
     renderAll();
@@ -895,7 +1114,7 @@
       state.tasks = state.tasks.filter(item => item.id !== id);
       const rec = ensureTodayRecord();
       rec.doneIds = rec.doneIds.filter(d => d !== id);
-      saveState();
+      markConfigChanged();
       renderAdminTaskList();
       renderAll();
     }
@@ -906,7 +1125,7 @@
     rec.doneIds = [];
     rec.earnedStars = 0;
     celebratedToday = false;
-    saveState();
+    markHistoryChanged();
     renderAll();
     showToast('已重置今日打卡记录');
   });
@@ -917,7 +1136,8 @@
     rec.doneIds = [];
     rec.earnedStars = 0;
     celebratedToday = false;
-    saveState();
+    state.historyUpdatedAt = Date.now();
+    markConfigChanged();
     renderAdminTaskList();
     renderAll();
     showToast('已恢复推荐日程模板');
@@ -940,9 +1160,43 @@
     state.settings.rewardText = el.settingRewardText.value.trim() || '可以找爸爸妈妈兑换 20 分钟自由时间';
     state.settings.lockDone = el.settingLockDone.checked;
     state.settings.voiceEnabled = el.settingVoice.checked;
-    saveState();
+    markConfigChanged();
     renderAll();
     el.settingsFeedback.textContent = '✓ 设置已保存';
+  });
+
+  el.saveSyncBtn.addEventListener('click', async () => {
+    syncConfig.gistId = el.syncGistId.value.trim();
+    syncConfig.token = el.syncToken.value.trim();
+    saveSyncConfig();
+    if (!syncConfig.gistId) {
+      updateSyncStatusUI('已清除远程同步配置');
+      return;
+    }
+    el.syncFeedback.textContent = '正在连接云端...';
+    const ok = await pullFromCloud(false);
+    if (ok && syncConfig.token) {
+      el.syncFeedback.textContent = '✓ 连接成功，双向自动同步已开启！';
+    }
+  });
+
+  el.syncPullBtn.addEventListener('click', async () => {
+    syncConfig.gistId = el.syncGistId.value.trim();
+    syncConfig.token = el.syncToken.value.trim();
+    saveSyncConfig();
+    el.syncFeedback.textContent = '正在拉取...';
+    await pullFromCloud(false);
+  });
+
+  el.syncPushBtn.addEventListener('click', async () => {
+    syncConfig.gistId = el.syncGistId.value.trim();
+    syncConfig.token = el.syncToken.value.trim();
+    saveSyncConfig();
+    state.configUpdatedAt = Date.now();
+    state.historyUpdatedAt = Date.now();
+    saveState();
+    el.syncFeedback.textContent = '正在推送...';
+    await pushToCloud(false);
   });
 
   // ---------- 初始化与 PWA Service Worker 注册 ----------
@@ -952,8 +1206,24 @@
     applyTheme(state.settings.theme);
     renderAll();
     requestWakeLock();
+    updateSyncStatusUI();
+
+    if (syncConfig.gistId) {
+      pullFromCloud(true);
+    }
 
     setInterval(updateClockAndFocus, 1000);
+    setInterval(() => {
+      if (syncConfig.gistId && document.visibilityState === 'visible' && el.parentModal.classList.contains('hidden')) {
+        pullFromCloud(true);
+      }
+    }, 30000);
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && syncConfig.gistId) {
+        pullFromCloud(true);
+      }
+    });
 
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
