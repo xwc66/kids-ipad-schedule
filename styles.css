@@ -87,12 +87,12 @@ body {
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
-  padding: max(16px, env(safe-area-inset-top))
-           max(22px, env(safe-area-inset-right))
-           max(18px, env(safe-area-inset-bottom))
-           max(22px, env(safe-area-inset-left));
-  gap: 16px;
-  max-width: 1440px;
+  padding: max(10px, env(safe-area-inset-top))
+           max(18px, env(safe-area-inset-right))
+           max(12px, env(safe-area-inset-bottom))
+           max(18px, env(safe-area-inset-left));
+  gap: 10px;
+  max-width: 1400px;
   margin: 0 auto;
 }
 
@@ -101,38 +101,38 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
   flex-shrink: 0;
 }
 
 .brand-area {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
 }
 
 .brand-dot {
-  width: 14px;
-  height: 14px;
+  width: 12px;
+  height: 12px;
   border-radius: 50%;
   background: var(--accent);
-  box-shadow: 0 0 0 5px var(--accent-soft);
+  box-shadow: 0 0 0 4px var(--accent-soft);
   flex-shrink: 0;
 }
 
 .app-title {
-  font-size: 24px;
+  font-size: 20px;
   font-weight: 700;
   letter-spacing: 0.02em;
-  line-height: 1.2;
+  line-height: 1.15;
 }
 
 .meta-line {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-top: 3px;
-  font-size: 14px;
+  gap: 7px;
+  margin-top: 2px;
+  font-size: 13px;
   color: var(--text-sub);
   flex-wrap: wrap;
 }
@@ -173,14 +173,14 @@ body {
 .pill-btn {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  height: 40px;
-  padding: 0 14px;
+  gap: 5px;
+  height: 36px;
+  padding: 0 12px;
   border-radius: 999px;
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--text-main);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 500;
   cursor: pointer;
   box-shadow: var(--shadow-sm);
@@ -203,43 +203,45 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 20px;
+  gap: 16px;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 20px;
-  padding: 14px 20px;
+  border-radius: 16px;
+  padding: 9px 16px;
   box-shadow: var(--shadow-sm);
   flex-wrap: wrap;
 }
 
 .summary-left {
   flex: 1;
-  min-width: 240px;
+  min-width: 220px;
   display: flex;
-  flex-direction: column;
-  gap: 8px;
+  align-items: center;
+  gap: 12px;
 }
 
 .summary-numbers {
   display: flex;
   align-items: baseline;
-  gap: 10px;
+  gap: 8px;
+  white-space: nowrap;
 }
 
 .summary-label {
-  font-size: 14px;
+  font-size: 13px;
   color: var(--text-sub);
   font-weight: 600;
 }
 
 .summary-count {
-  font-size: 20px;
+  font-size: 17px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
 
 .overall-bar {
-  height: 10px;
+  flex: 1;
+  height: 9px;
   border-radius: 999px;
   background: var(--bg-subtle);
   overflow: hidden;
@@ -256,23 +258,23 @@ body {
 .summary-right {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 10px;
   flex-wrap: wrap;
 }
 
 .badges-row {
   display: flex;
-  gap: 8px;
+  gap: 6px;
   flex-wrap: wrap;
 }
 
 .mini-badge {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 6px 11px;
+  gap: 4px;
+  padding: 4px 9px;
   border-radius: 999px;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
   background: var(--bg-subtle);
   color: var(--text-muted);
@@ -287,46 +289,46 @@ body {
 .star-counter {
   display: inline-flex;
   align-items: baseline;
-  gap: 4px;
-  padding: 8px 14px;
-  border-radius: 14px;
+  gap: 3px;
+  padding: 5px 11px;
+  border-radius: 12px;
   background: var(--star-soft);
   color: var(--star);
 }
 
 .star-icon {
-  font-size: 18px;
+  font-size: 15px;
 }
 
 .star-num {
-  font-size: 22px;
+  font-size: 18px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
 
 .star-unit {
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
 }
 
-/* 主分类看板网格 */
+/* 主分类看板网格：10寸 iPad 横屏 2 列一屏完整展示 */
 .category-board {
   flex: 1;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(330px, 1fr));
-  gap: 18px;
-  align-items: start;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  align-items: stretch;
 }
 
 .category-card {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 24px;
-  padding: 18px 20px 20px;
+  border-radius: 18px;
+  padding: 12px 15px 14px;
   box-shadow: var(--shadow);
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 9px;
 }
 
 .category-card.all-cat-done {
@@ -337,33 +339,33 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding-bottom: 10px;
+  gap: 8px;
+  padding-bottom: 7px;
   border-bottom: 1px solid var(--border);
 }
 
 .category-title-wrap {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
 }
 
 .category-badge-dot {
-  width: 10px;
-  height: 10px;
+  width: 9px;
+  height: 9px;
   border-radius: 50%;
   background: var(--accent);
 }
 
 .category-title {
-  font-size: 21px;
+  font-size: 17px;
   font-weight: 700;
 }
 
 .category-count {
-  font-size: 14px;
+  font-size: 12px;
   font-weight: 700;
-  padding: 4px 11px;
+  padding: 3px 9px;
   border-radius: 999px;
   background: var(--bg-subtle);
   color: var(--text-sub);
@@ -378,19 +380,19 @@ body {
 .category-tasks {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 7px;
 }
 
-/* 整张可点击的大号任务卡片 */
+/* 整张可点击的任务卡片（紧凑护眼，单屏放下全部 14 项） */
 .task-item {
   width: 100%;
   text-align: left;
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 16px 18px;
-  border-radius: 18px;
-  border: 2px solid transparent;
+  gap: 11px;
+  padding: 9px 12px;
+  border-radius: 13px;
+  border: 1.5px solid transparent;
   background: var(--bg);
   color: var(--text-main);
   cursor: pointer;
@@ -402,18 +404,18 @@ body {
 }
 
 .task-item.is-done {
-  opacity: 0.65;
+  opacity: 0.62;
   background: var(--bg-subtle);
 }
 
 .task-check-circle {
-  width: 44px;
-  height: 44px;
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
-  border: 2.5px solid var(--border);
+  border: 2px solid var(--border);
   background: var(--surface);
   color: transparent;
-  font-size: 24px;
+  font-size: 19px;
   font-weight: 800;
   display: flex;
   align-items: center;
@@ -429,7 +431,7 @@ body {
 }
 
 .task-emoji {
-  font-size: 28px;
+  font-size: 22px;
   line-height: 1;
   flex-shrink: 0;
 }
@@ -440,9 +442,12 @@ body {
 }
 
 .task-title {
-  font-size: 20px;
+  font-size: 17px;
   font-weight: 700;
-  line-height: 1.35;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .task-item.is-done .task-title {
@@ -451,18 +456,21 @@ body {
 }
 
 .task-note {
-  font-size: 14px;
+  font-size: 12px;
   color: var(--text-sub);
-  margin-top: 3px;
-  line-height: 1.4;
+  margin-top: 2px;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .task-star-tag {
-  font-size: 14px;
+  font-size: 12px;
   font-weight: 700;
   color: var(--star);
   background: var(--star-soft);
-  padding: 4px 10px;
+  padding: 3px 8px;
   border-radius: 999px;
   white-space: nowrap;
   flex-shrink: 0;

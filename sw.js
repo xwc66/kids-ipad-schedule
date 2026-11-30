@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kids-schedule-v5';
+const CACHE_NAME = 'kids-schedule-v6';
 const ASSETS = [
   './',
   './index.html',
