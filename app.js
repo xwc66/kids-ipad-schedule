@@ -6,19 +6,28 @@
 (() => {
   'use strict';
 
-  const STORAGE_KEY = 'kids_ipad_schedule_v2';
+  const STORAGE_KEY = 'kids_ipad_schedule_v3';
   const SYNC_STORAGE_KEY = 'kids_ipad_sync_v1';
   const GIST_FILENAME = 'schedule.json';
 
   const DEFAULT_TASKS = [
-    { id: 't1', category: '学习任务', icon: '✏️', title: '认真完成今日作业', note: '坐姿端正，字迹工整', stars: 3 },
-    { id: 't2', category: '学习任务', icon: '📖', title: '课外自主阅读 30 分钟', note: '安静看喜欢的绘本或故事书', stars: 2 },
-    { id: 't3', category: '学习任务', icon: '🔤', title: '英语听读 / 练字打卡', note: '每天进步一点点', stars: 2 },
-    { id: 't4', category: '运动护眼', icon: '🏃', title: '户外运动 30 分钟', note: '跳绳、散步或骑车都可以', stars: 2 },
-    { id: 't5', category: '运动护眼', icon: '👀', title: '远眺护眼 / 眼保健操', note: '用眼之后让眼睛充分休息', stars: 1 },
-    { id: 't6', category: '生活好习惯', icon: '🌅', title: '起床叠被子与洗漱', note: '自己的事情自己做', stars: 2 },
-    { id: 't7', category: '生活好习惯', icon: '🧹', title: '整理书包与书桌', note: '准备好明天的课本和文具', stars: 2 },
-    { id: 't8', category: '生活好习惯', icon: '🌙', title: '按时洗漱早睡', note: '早睡早起，明天元气满满', stars: 2 }
+    { id: 't1', category: '每日额外训练', icon: '🌅', title: '每日语文晨读', note: '大声朗读，开启元气一天', stars: 2 },
+    { id: 't2', category: '每日额外训练', icon: '🎧', title: '一篇英语听力理解', note: '专心听清楚再作答', stars: 2 },
+    { id: 't3', category: '每日额外训练', icon: '📄', title: '一篇英语阅读理解', note: '认真读短文，圈出关键词', stars: 2 },
+    { id: 't4', category: '每日额外训练', icon: '📐', title: '一道数学练习题', note: '仔细审题，写清解题步骤', stars: 2 },
+    { id: 't5', category: '每日额外训练', icon: '📖', title: '课外自主阅读 30 分钟', note: '安静看喜欢的绘本或故事书', stars: 2 },
+
+    { id: 't6', category: '每日学校作业', icon: '📝', title: '语文作业', note: '字迹工整，认真检查', stars: 2 },
+    { id: 't7', category: '每日学校作业', icon: '🔢', title: '数学作业', note: '计算细心，写完验算', stars: 2 },
+    { id: 't8', category: '每日学校作业', icon: '🔤', title: '英语作业', note: '规范书写，大声拼读', stars: 2 },
+    { id: 't9', category: '每日学校作业', icon: '🔬', title: '科学作业', note: '多思考、勤观察', stars: 2 },
+
+    { id: 't10', category: '运动护眼', icon: '🏃', title: '户外运动 30 分钟', note: '跳绳、散步或骑车都可以', stars: 2 },
+    { id: 't11', category: '运动护眼', icon: '👀', title: '远眺护眼 / 眼保健操', note: '用眼之后让眼睛充分休息', stars: 1 },
+
+    { id: 't12', category: '生活好习惯', icon: '🌅', title: '起床叠被子与洗漱', note: '自己的事情自己做', stars: 2 },
+    { id: 't13', category: '生活好习惯', icon: '🧹', title: '整理书包与书桌', note: '准备好明天的课本和文具', stars: 2 },
+    { id: 't14', category: '生活好习惯', icon: '🌙', title: '按时洗漱早睡', note: '早睡早起，明天元气满满', stars: 2 }
   ];
 
   const THEMES = [
@@ -681,7 +690,7 @@
   }
 
   function updateCategorySuggestions() {
-    const defaults = ['学习任务', '运动护眼', '生活好习惯', '兴趣特长'];
+    const defaults = ['每日额外训练', '每日学校作业', '运动护眼', '生活好习惯', '兴趣特长'];
     const existing = state.tasks.map(t => t.category);
     const allCats = [...new Set([...defaults, ...existing])];
     el.categorySuggestions.innerHTML = allCats.map(c => `<option value="${escapeHtml(c)}"></option>`).join('');
