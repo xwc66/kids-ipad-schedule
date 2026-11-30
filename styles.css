@@ -1,0 +1,1292 @@
+/* =========================================================
+   极简护眼 iPad 电子日程板样式表
+   低蓝光暖纸 / 豆沙护眼绿 / 夜间护眼暖暗 三套配色
+   ========================================================= */
+
+:root,
+[data-theme="paper"] {
+  --bg: #F5F1E8;
+  --bg-subtle: #ECE6D8;
+  --surface: #FFFDF8;
+  --surface-elevated: #FFFFFF;
+  --border: #E3DCCB;
+  --text-main: #2D322C;
+  --text-sub: #697065;
+  --text-muted: #939A8E;
+  --accent: #557D61;
+  --accent-soft: #E5EFE7;
+  --accent-hover: #466B51;
+  --star: #D2963B;
+  --star-soft: #FBF1DF;
+  --danger: #C25E53;
+  --shadow: 0 6px 24px rgba(56, 52, 40, 0.06);
+  --shadow-sm: 0 2px 10px rgba(56, 52, 40, 0.04);
+}
+
+[data-theme="sage"] {
+  --bg: #E6EFE8;
+  --bg-subtle: #D8E5DB;
+  --surface: #F4F9F5;
+  --surface-elevated: #FAFCFA;
+  --border: #CBDAD0;
+  --text-main: #223227;
+  --text-sub: #546B5C;
+  --text-muted: #7F9687;
+  --accent: #3F7051;
+  --accent-soft: #D7E9DC;
+  --accent-hover: #335E43;
+  --star: #C98C32;
+  --star-soft: #F6ECD6;
+  --danger: #BA564C;
+  --shadow: 0 6px 24px rgba(34, 58, 42, 0.07);
+  --shadow-sm: 0 2px 10px rgba(34, 58, 42, 0.05);
+}
+
+[data-theme="night"] {
+  --bg: #1C201D;
+  --bg-subtle: #242925;
+  --surface: #262C28;
+  --surface-elevated: #2F3631;
+  --border: #38413B;
+  --text-main: #E7E3D8;
+  --text-sub: #A7ADA4;
+  --text-muted: #767E74;
+  --accent: #7BA889;
+  --accent-soft: #2C3D31;
+  --accent-hover: #8DB89B;
+  --star: #E0AC58;
+  --star-soft: #3A3222;
+  --danger: #D97A70;
+  --shadow: 0 8px 28px rgba(0, 0, 0, 0.28);
+  --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.2);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  height: 100%;
+  background: var(--bg);
+  color: var(--text-main);
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  overflow: hidden;
+  transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* 主壳体，适配 iPad 刘海/底部安全区 */
+.app-shell {
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  padding: max(14px, env(safe-area-inset-top))
+           max(20px, env(safe-area-inset-right))
+           max(14px, env(safe-area-inset-bottom))
+           max(20px, env(safe-area-inset-left));
+  gap: 14px;
+  max-width: 1440px;
+  margin: 0 auto;
+}
+
+/* 顶部栏 */
+.top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.brand-area {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.brand-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 5px var(--accent-soft);
+}
+
+.app-title {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1.2;
+}
+
+.date-subtitle {
+  font-size: 14px;
+  color: var(--text-sub);
+  margin-top: 2px;
+}
+
+.top-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-main);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+  transition: transform 0.12s ease, background-color 0.2s ease;
+}
+
+.pill-btn:active {
+  transform: scale(0.96);
+}
+
+.pill-btn-accent {
+  background: var(--accent-soft);
+  border-color: transparent;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* 到点提醒横幅 */
+.reminder-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 18px;
+  border-radius: 16px;
+  background: var(--star-soft);
+  border: 1px solid var(--star);
+  flex-shrink: 0;
+  animation: gentleSlideDown 0.3s ease;
+}
+
+@keyframes gentleSlideDown {
+  from { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.reminder-content {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.reminder-emoji {
+  font-size: 28px;
+}
+
+.reminder-title {
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.reminder-sub {
+  font-size: 14px;
+  color: var(--text-sub);
+}
+
+/* 主双栏网格（iPad 横屏黄金比例） */
+.main-grid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(320px, 39%) 1fr;
+  gap: 18px;
+}
+
+/* 左侧面板 */
+.left-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  padding: 18px 20px;
+  box-shadow: var(--shadow);
+}
+
+/* 大时钟卡片 */
+.clock-card {
+  text-align: center;
+  padding: 20px;
+}
+
+.clock-period-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.period-badge {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.wake-indicator {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.clock-digits {
+  font-size: clamp(54px, 6.2vw, 76px);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.08;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-main);
+}
+
+.clock-seconds-row {
+  margin-top: 6px;
+  font-size: 14px;
+  color: var(--text-sub);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+}
+
+.divider {
+  opacity: 0.45;
+}
+
+/* 当前焦点任务卡片 */
+.focus-card {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  background: var(--surface-elevated);
+}
+
+.focus-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.focus-tag {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--accent);
+  background: var(--accent-soft);
+  padding: 4px 12px;
+  border-radius: 999px;
+}
+
+.focus-time-range {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-sub);
+  font-variant-numeric: tabular-nums;
+}
+
+.focus-body {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.focus-icon {
+  width: 68px;
+  height: 68px;
+  border-radius: 20px;
+  background: var(--bg-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 36px;
+  flex-shrink: 0;
+}
+
+.focus-title {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.focus-note {
+  font-size: 15px;
+  color: var(--text-sub);
+  margin-top: 4px;
+  line-height: 1.4;
+}
+
+.focus-progress-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.focus-progress-track {
+  flex: 1;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--bg-subtle);
+  overflow: hidden;
+}
+
+.focus-progress-fill {
+  height: 100%;
+  width: 0%;
+  background: var(--accent);
+  border-radius: 999px;
+  transition: width 0.6s ease;
+}
+
+.focus-progress-text {
+  font-size: 13px;
+  color: var(--text-sub);
+  white-space: nowrap;
+}
+
+.btn-complete-hero {
+  width: 100%;
+  height: 58px;
+  border: none;
+  border-radius: 16px;
+  background: var(--accent);
+  color: #FFFFFF;
+  font-size: 18px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  cursor: pointer;
+  transition: transform 0.12s ease, background-color 0.2s ease, opacity 0.2s ease;
+}
+
+.btn-complete-hero:active {
+  transform: scale(0.98);
+}
+
+.btn-complete-hero:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.check-circle {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.24);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+}
+
+/* 星星与徽章卡片 */
+.reward-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.reward-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.reward-label {
+  font-size: 13px;
+  color: var(--text-sub);
+}
+
+.reward-count {
+  font-size: 20px;
+  font-weight: 700;
+  margin-top: 2px;
+}
+
+.star-counter {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 8px 14px;
+  border-radius: 14px;
+  background: var(--star-soft);
+  color: var(--star);
+}
+
+.star-icon {
+  font-size: 20px;
+}
+
+.star-num {
+  font-size: 24px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.star-unit {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.overall-bar {
+  height: 10px;
+  border-radius: 999px;
+  background: var(--bg-subtle);
+  overflow: hidden;
+}
+
+.overall-bar-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, var(--accent), var(--star));
+  border-radius: 999px;
+  transition: width 0.5s ease;
+}
+
+.badges-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.mini-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--bg-subtle);
+  color: var(--text-muted);
+  transition: all 0.25s ease;
+}
+
+.mini-badge.earned {
+  background: var(--star-soft);
+  color: var(--star);
+}
+
+/* 右侧：时间轴面板 */
+.right-panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  padding: 18px 20px;
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.timeline-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+  flex-shrink: 0;
+}
+
+.section-title {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.filter-pills {
+  display: flex;
+  background: var(--bg-subtle);
+  padding: 4px;
+  border-radius: 12px;
+  gap: 4px;
+}
+
+.filter-pill {
+  border: none;
+  background: transparent;
+  color: var(--text-sub);
+  padding: 6px 14px;
+  border-radius: 9px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.filter-pill.active {
+  background: var(--surface-elevated);
+  color: var(--text-main);
+  box-shadow: var(--shadow-sm);
+}
+
+.timeline-list {
+  flex: 1;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding-right: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.timeline-list::-webkit-scrollbar {
+  width: 6px;
+}
+
+.timeline-list::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 999px;
+}
+
+/* 单条任务卡片 */
+.task-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 18px;
+  border-radius: 18px;
+  background: var(--bg);
+  border: 2px solid transparent;
+  transition: transform 0.14s ease, border-color 0.2s ease, opacity 0.2s ease, background-color 0.2s ease;
+}
+
+.task-card.is-current {
+  background: var(--surface-elevated);
+  border-color: var(--accent);
+  box-shadow: var(--shadow-sm);
+}
+
+.task-card.is-done {
+  opacity: 0.68;
+}
+
+.task-time-col {
+  width: 82px;
+  flex-shrink: 0;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+
+.task-start-time {
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.task-end-time {
+  font-size: 13px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.task-emoji {
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  background: var(--surface);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 28px;
+  flex-shrink: 0;
+}
+
+.task-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.task-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.task-title {
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.task-card.is-done .task-title {
+  text-decoration: line-through;
+  color: var(--text-sub);
+}
+
+.task-now-pill {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--accent);
+  background: var(--accent-soft);
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.task-meta-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 4px;
+  font-size: 14px;
+  color: var(--text-sub);
+}
+
+.task-star-tag {
+  color: var(--star);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* 超大触控打卡按钮 */
+.task-check-btn {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  border: 2.5px solid var(--border);
+  background: var(--surface);
+  color: transparent;
+  font-size: 26px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 0.14s ease, background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+.task-check-btn:active {
+  transform: scale(0.92);
+}
+
+.task-card.is-done .task-check-btn {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #FFFFFF;
+}
+
+.empty-state {
+  text-align: center;
+  padding: 48px 20px;
+  color: var(--text-muted);
+  font-size: 16px;
+}
+
+/* 温和鼓励气泡 */
+.celebration-toast {
+  position: fixed;
+  bottom: 28px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--text-main);
+  color: var(--surface);
+  padding: 14px 24px;
+  border-radius: 999px;
+  font-size: 17px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.2);
+  z-index: 200;
+  animation: toastPop 0.28s ease;
+}
+
+.toast-star {
+  color: var(--star);
+  font-size: 20px;
+}
+
+@keyframes toastPop {
+  from { opacity: 0; transform: translate(-50%, 16px) scale(0.94); }
+  to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
+
+/* 通用按钮 */
+.btn-primary,
+.btn-secondary {
+  border: none;
+  border-radius: 12px;
+  padding: 11px 20px;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.12s ease, opacity 0.2s ease;
+}
+
+.btn-primary {
+  background: var(--accent);
+  color: #FFFFFF;
+}
+
+.btn-secondary {
+  background: var(--bg-subtle);
+  color: var(--text-main);
+}
+
+.btn-sm {
+  padding: 8px 14px;
+  font-size: 14px;
+}
+
+.btn-lg {
+  padding: 14px 28px;
+  font-size: 17px;
+  border-radius: 14px;
+}
+
+.btn-primary:active,
+.btn-secondary:active {
+  transform: scale(0.97);
+}
+
+/* 弹窗基础 */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(24, 28, 25, 0.48);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  z-index: 150;
+}
+
+.modal-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  padding: 24px;
+  width: 100%;
+  max-height: 90dvh;
+  overflow-y: auto;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.22);
+}
+
+.modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.modal-title {
+  font-size: 21px;
+  font-weight: 700;
+}
+
+.modal-subtitle {
+  font-size: 13px;
+  color: var(--text-sub);
+  margin-top: 4px;
+}
+
+.icon-close-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: none;
+  background: var(--bg-subtle);
+  color: var(--text-main);
+  font-size: 16px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+/* 庆祝弹窗 */
+.modal-celebrate {
+  max-width: 440px;
+  text-align: center;
+}
+
+.trophy-badge {
+  font-size: 64px;
+  margin-bottom: 10px;
+}
+
+.modal-desc {
+  font-size: 16px;
+  color: var(--text-sub);
+  margin-top: 8px;
+}
+
+.reward-box {
+  margin: 20px 0 24px;
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--star-soft);
+  border: 1px solid var(--star);
+}
+
+.reward-box-label {
+  font-size: 13px;
+  color: var(--star);
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+
+.reward-box-text {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+/* PIN 密码弹窗 */
+.modal-pin {
+  max-width: 360px;
+  text-align: center;
+}
+
+.pin-hint {
+  font-size: 13px;
+  color: var(--text-sub);
+  margin-bottom: 18px;
+}
+
+.pin-dots {
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+
+.pin-dot {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid var(--accent);
+  background: transparent;
+  transition: background-color 0.15s ease;
+}
+
+.pin-dot.filled {
+  background: var(--accent);
+}
+
+.pin-error {
+  height: 20px;
+  font-size: 13px;
+  color: var(--danger);
+  margin-bottom: 12px;
+}
+
+.pin-pad {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
+.pin-pad button {
+  height: 58px;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-main);
+  font-size: 22px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pin-pad button:active {
+  background: var(--accent-soft);
+}
+
+.pin-pad button.pin-fn {
+  font-size: 15px;
+  color: var(--text-sub);
+}
+
+/* 家长管理后台 */
+.modal-admin {
+  max-width: 720px;
+}
+
+.admin-tabs {
+  display: flex;
+  gap: 8px;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 12px;
+  margin-bottom: 16px;
+}
+
+.admin-tab {
+  border: none;
+  background: transparent;
+  color: var(--text-sub);
+  font-size: 15px;
+  font-weight: 600;
+  padding: 8px 16px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.admin-tab.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.admin-panel {
+  display: none;
+}
+
+.admin-panel.active {
+  display: block;
+}
+
+.task-form {
+  background: var(--bg);
+  padding: 16px;
+  border-radius: 16px;
+  margin-bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.form-row {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--text-sub);
+  font-weight: 600;
+}
+
+.form-field-grow {
+  flex: 1;
+  min-width: 180px;
+}
+
+.form-field-sm {
+  width: 110px;
+}
+
+.form-field input,
+.form-field select {
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-main);
+  font-size: 15px;
+}
+
+.form-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.admin-task-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 280px;
+  overflow-y: auto;
+  margin-bottom: 16px;
+}
+
+.admin-task-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--bg);
+}
+
+.admin-task-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.admin-task-time {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-task-name {
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.admin-task-btns {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.mini-action-btn {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-main);
+  padding: 5px 10px;
+  border-radius: 8px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.mini-action-btn.danger {
+  color: var(--danger);
+}
+
+.admin-footer-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+/* 设置面板 */
+.settings-group {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.settings-toggles {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--bg);
+  cursor: pointer;
+}
+
+.toggle-title {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.toggle-desc {
+  font-size: 13px;
+  color: var(--text-sub);
+  margin-top: 2px;
+}
+
+.toggle-row input[type="checkbox"] {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--accent);
+  flex-shrink: 0;
+}
+
+.pin-change-row {
+  display: flex;
+  gap: 10px;
+}
+
+.pin-change-row input {
+  flex: 1;
+}
+
+.save-feedback {
+  font-size: 14px;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* 统计面板 */
+.stats-summary-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.stat-box {
+  background: var(--bg);
+  border-radius: 16px;
+  padding: 16px;
+  text-align: center;
+}
+
+.stat-value {
+  font-size: 26px;
+  font-weight: 800;
+  color: var(--accent);
+}
+
+.stat-label {
+  font-size: 13px;
+  color: var(--text-sub);
+  margin-top: 4px;
+}
+
+.chart-card {
+  background: var(--bg);
+  border-radius: 16px;
+  padding: 16px;
+}
+
+.chart-title {
+  font-size: 14px;
+  font-weight: 700;
+  margin-bottom: 16px;
+}
+
+.bar-chart {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 10px;
+  height: 160px;
+  align-items: end;
+}
+
+.bar-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  height: 100%;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.bar-pct {
+  font-size: 12px;
+  color: var(--text-sub);
+  font-variant-numeric: tabular-nums;
+}
+
+.bar-track {
+  width: 100%;
+  max-width: 36px;
+  flex: 1;
+  background: var(--bg-subtle);
+  border-radius: 10px;
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+}
+
+.bar-fill {
+  width: 100%;
+  background: var(--accent);
+  border-radius: 10px;
+  transition: height 0.4s ease;
+}
+
+.bar-day {
+  font-size: 12px;
+  color: var(--text-sub);
+}
+
+/* 霸屏指南弹窗 */
+.modal-guide {
+  max-width: 580px;
+}
+
+.guide-steps {
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-bottom: 20px;
+  line-height: 1.65;
+  font-size: 15px;
+}
+
+.guide-steps strong {
+  display: block;
+  font-size: 16px;
+  margin-bottom: 4px;
+  color: var(--accent);
+}
+
+.guide-tip {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  font-size: 14px;
+}
+
+/* iPad 竖屏与小屏适配 */
+@media (max-width: 900px) {
+  html,
+  body {
+    overflow: auto;
+  }
+
+  .app-shell {
+    height: auto;
+    min-height: 100dvh;
+  }
+
+  .main-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .right-panel {
+    min-height: 460px;
+  }
+
+  .btn-label {
+    display: none;
+  }
+
+  .pill-btn {
+    padding: 0 12px;
+  }
+}
